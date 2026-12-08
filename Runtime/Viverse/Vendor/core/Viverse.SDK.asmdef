@@ -1,0 +1,13 @@
+{
+  "name": "Viverse.SDK",
+  "rootNamespace": "ViverseSDK",
+  "references": [],
+  "autoReferenced": true,
+  "includePlatforms": [
+    "Editor",
+    "WebGL"
+  ],
+  "defineConstraints": [
+    "UNITY_WEBGL"
+  ]
+}

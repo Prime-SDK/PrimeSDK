@@ -2,7 +2,8 @@
     "name": "PrimeGames.SDK.PrimeWeb",
     "rootNamespace": "PrimeGames.SDK.PrimeWeb",
     "references": [
-        "PrimeGames.SDK.Common"
+        "PrimeGames.SDK.Common",
+        "PrimeGames.SDK.Viverse"
     ],
     "includePlatforms": [
         "Editor",

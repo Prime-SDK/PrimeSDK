@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using UnityEngine;
 using Logger = PrimeGames.SDK.Common.Logger;
+using PrimeGames.SDK.Viverse;
 
 namespace PrimeGames.SDK.PrimeWeb {
 
@@ -33,7 +34,7 @@ namespace PrimeGames.SDK.PrimeWeb {
                 return;
             }
 
-            OnInstanceCallbacks.Push(SetInitialized);
+            OnInstanceCallbacks.Push(() => InitializePlatform(preferencesReader));
             YouTubePlayablesBridge.Initialize();
             PlatformSettings platformSettings = new(preferencesReader);
             platformSettings.msn.gameName = Application.productName;
@@ -44,6 +45,15 @@ namespace PrimeGames.SDK.PrimeWeb {
             Logger.CreateText(this, platformSettingsJson);
             createPrimeSDK(platformSettingsJson, OnCreateInstance);
         }
+
+        private async void InitializePlatform(PreferencesReader preferences) {
+            try {
+                if (PrimeWebConfiguration.UseViverse) await ViverseRuntime.Initialize(preferences);
+            }
+            catch (Exception error) { Logger.CreateError(this, nameof(InitializePlatform), error); }
+            finally { SetInitialized(); }
+        }
+
     }
 
 }

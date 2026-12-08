@@ -1,0 +1,1 @@
+{"name":"PrimeGames.SDK.Viverse","rootNamespace":"PrimeGames.SDK.Viverse","references":["PrimeGames.SDK.Common","Viverse.SDK","Viverse.Ads"],"includePlatforms":["Editor","WebGL"],"defineConstraints":["UNITY_WEBGL"],"autoReferenced":true}

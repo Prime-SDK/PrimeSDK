@@ -6,6 +6,7 @@
         "PrimeGames.SDK.Fallback",
         "PrimeGames.SDK.Prototype",
         "PrimeGames.SDK.PrimeWeb",
+        "PrimeGames.SDK.Viverse",
         "PrimeGames.SDK.System",
         "PrimeGames.SDK.UnityEngine",
         "PrimeGames.SDK.Addressables",

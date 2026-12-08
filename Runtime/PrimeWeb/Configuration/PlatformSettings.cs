@@ -1,6 +1,7 @@
 using PrimeGames.SDK.Common;
 using System;
 using UnityEngine;
+using PrimeGames.SDK.Viverse;
 
 namespace PrimeGames.SDK.PrimeWeb
 {
@@ -16,6 +17,7 @@ namespace PrimeGames.SDK.PrimeWeb
         [SerializeField] public YandexGames_PropertyGroup yandexGames;
         [SerializeField] public MSN_PropertyGroup msn;
         [SerializeField] public YouTubePlayables_PropertyGroup youtubePlayables;
+        [SerializeField] public Viverse_PropertyGroup viverse;
         [SerializeField] public Xiaomi_PropertyGroup xiaomi;
         [SerializeField] public GameDistribution_PropertyGroup gameDistribution;
         [SerializeField] public LaggedNew_PropertyGroup laggedNew;
@@ -36,6 +38,7 @@ namespace PrimeGames.SDK.PrimeWeb
             yandexGames = new YandexGames_PropertyGroup();
             msn = new MSN_PropertyGroup();
             youtubePlayables = new YouTubePlayables_PropertyGroup();
+            viverse = new Viverse_PropertyGroup();
             xiaomi = new Xiaomi_PropertyGroup();
             gameDistribution = new GameDistribution_PropertyGroup();
             laggedNew = new LaggedNew_PropertyGroup();
@@ -59,6 +62,7 @@ namespace PrimeGames.SDK.PrimeWeb
             yandexGames = preferencesReader.GetPropertyGroup<YandexGames_PropertyGroup>(configurationName);
             msn = preferencesReader.GetPropertyGroup<MSN_PropertyGroup>(configurationName);
             youtubePlayables = preferencesReader.GetPropertyGroup<YouTubePlayables_PropertyGroup>(configurationName);
+            viverse = preferencesReader.GetPropertyGroup<Viverse_PropertyGroup>(configurationName);
             xiaomi = preferencesReader.GetPropertyGroup<Xiaomi_PropertyGroup>(configurationName);
             gameDistribution = preferencesReader.GetPropertyGroup<GameDistribution_PropertyGroup>(configurationName);
             laggedNew = preferencesReader.GetPropertyGroup<LaggedNew_PropertyGroup>(configurationName);

@@ -1,5 +1,7 @@
 using PrimeGames.SDK.Common;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using UnityEditor;
@@ -58,6 +60,19 @@ namespace PrimeGames.SDK.Editor {
                 return null;
             }
             return ParseBacklog(backlogAsset.text, nameof(GetLocalBacklog));
+        }
+
+        public static PrimeSDKBacklog MergeBacklogs(PrimeSDKBacklog localBacklog, PrimeSDKBacklog publishedBacklog) {
+            PrimeSDKReleaseNoteInfo[] localReleases = localBacklog?.Releases ?? Array.Empty<PrimeSDKReleaseNoteInfo>();
+            PrimeSDKReleaseNoteInfo[] publishedReleases = publishedBacklog?.Releases ?? Array.Empty<PrimeSDKReleaseNoteInfo>();
+            return new PrimeSDKBacklog {
+                Releases = publishedReleases.Concat(localReleases)
+                    .Where(release => !string.IsNullOrWhiteSpace(release?.Version))
+                    .GroupBy(release => release.Version, StringComparer.OrdinalIgnoreCase)
+                    .Select(group => group.First())
+                    .OrderByDescending(release => release.Version, Comparer<string>.Create(CompareVersions))
+                    .ToArray()
+            };
         }
 
         public static async Task<bool> UpdatePrimeSDK(PackageInfo packageInfo = null, PackageDependencies dependencies = null) {

@@ -130,21 +130,26 @@ namespace PrimeGames.SDK.Editor {
         private static T CloneControl<T>(string templateName) where T : VisualElement =>
             VisualTreeReference.LoadVisualTree(templateName).CloneTree().Q<T>();
 
+        internal static string SetDropdownChoices(DropdownField field, List<string> choices, string value, string fallback) {
+            string selected = choices.Contains(value) ? value : fallback;
+            field.choices = choices;
+            field.SetValueWithoutNotify(selected);
+            return selected;
+        }
+
         private void CreatePropertyFields(VisualElement contentContainer, PropertyGroup propertyGroup, string preferencesKey, bool clearContent) {
             if (clearContent) {
                 contentContainer.Clear();
             }
             if (propertyGroup.GetType().Name == "MSN_PropertyGroup") {
                 MsnConfigurationControls.Create(contentContainer, propertyGroup,
-                    () => WritePropertyGroup(preferencesKey, propertyGroup),
-                    () => CreatePropertyFields(contentContainer, propertyGroup, preferencesKey, true));
+                    () => WritePropertyGroup(preferencesKey, propertyGroup));
                 CreateCountdownLocalizationSection(contentContainer, propertyGroup, preferencesKey);
                 return;
             }
             if (propertyGroup.GetType().Name == "CrazyGames_PropertyGroup") {
                 CrazyGamesConfigurationControls.Create(contentContainer, propertyGroup,
-                    () => WritePropertyGroup(preferencesKey, propertyGroup),
-                    () => CreatePropertyFields(contentContainer, propertyGroup, preferencesKey, true));
+                    () => WritePropertyGroup(preferencesKey, propertyGroup));
             }
             foreach (EnumProperty property in propertyGroup.GetEnumProperties()) {
                 var enumField = CloneControl<EnumField>("PrimeInspectorEnumField");
@@ -458,6 +463,7 @@ namespace PrimeGames.SDK.Editor {
 
         private void Reset() {
             foldoutTypeMapping.Clear();
+            configurationMapping.Clear();
             ConfigurationContainer.Clear();
             ProvidersContainer.Clear();
         }
