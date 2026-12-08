@@ -6,9 +6,8 @@ using UnityEngine.UIElements;
 
 namespace PrimeGames.SDK.Editor {
     internal static class CrazyGamesConfigurationControls {
-        internal static void Create(VisualElement content, PropertyGroup settings, Action save, Action refresh) {
+        internal static void Create(VisualElement content, PropertyGroup settings, Action save) {
             var view = VisualTreeReference.LoadVisualTree("PrimeCrazyGamesSettings").CloneTree();
-            content.Add(view);
             var enabled = view.Q<BoolField>("EnableBanners");
             enabled.Name = "Enable Banners";
             enabled.Value = (bool)MsnPwaBuildProcessor.Field(settings, "enableBanners");
@@ -23,20 +22,28 @@ namespace PrimeGames.SDK.Editor {
             };
 
             var modes = new List<string> { "Static", "Responsive" };
-            string mode = (string)MsnPwaBuildProcessor.Field(settings, "bannerMode");
-            BindDropdown(bannerOptions.Q<DropdownField>("BannerMode"), modes, mode, value => {
-                MsnPwaBuildProcessor.SetField(settings, "bannerMode", value);
-                var allowed = Sizes(value);
-                if (!allowed.Contains((string)MsnPwaBuildProcessor.Field(settings, "bannerSize")))
-                    MsnPwaBuildProcessor.SetField(settings, "bannerSize", "320x50");
-                save(); refresh();
+            var modeField = bannerOptions.Q<DropdownField>("BannerMode");
+            var sizeField = bannerOptions.Q<DropdownField>("BannerSize");
+            string mode = ConfigurationInspector.SetDropdownChoices(modeField, modes,
+                (string)MsnPwaBuildProcessor.Field(settings, "bannerMode"), "Static");
+            SetBannerSizes(sizeField, mode, settings);
+            modeField.RegisterValueChangedCallback(e => {
+                MsnPwaBuildProcessor.SetField(settings, "bannerMode", e.newValue);
+                string selectedSize = SetBannerSizes(sizeField, e.newValue, settings);
+                MsnPwaBuildProcessor.SetField(settings, "bannerSize", selectedSize);
+                save();
             });
-            BindDropdown(bannerOptions.Q<DropdownField>("BannerPosition"), new List<string> { "top", "bottom", "left", "right", "topleft", "topright", "bottomleft", "bottomright" },
-                (string)MsnPwaBuildProcessor.Field(settings, "bannerPosition"), value => {
-                    MsnPwaBuildProcessor.SetField(settings, "bannerPosition", value); save();
-                }, "bottom");
-            BindDropdown(bannerOptions.Q<DropdownField>("BannerSize"), Sizes(mode), (string)MsnPwaBuildProcessor.Field(settings, "bannerSize"), value => {
-                MsnPwaBuildProcessor.SetField(settings, "bannerSize", value); save();
+            var positionField = bannerOptions.Q<DropdownField>("BannerPosition");
+            var positions = new List<string> { "top", "bottom", "left", "right", "topleft", "topright", "bottomleft", "bottomright" };
+            ConfigurationInspector.SetDropdownChoices(positionField, positions,
+                (string)MsnPwaBuildProcessor.Field(settings, "bannerPosition"), "bottom");
+            positionField.RegisterValueChangedCallback(e => {
+                MsnPwaBuildProcessor.SetField(settings, "bannerPosition", e.newValue);
+                save();
+            });
+            sizeField.RegisterValueChangedCallback(e => {
+                MsnPwaBuildProcessor.SetField(settings, "bannerSize", e.newValue);
+                save();
             });
             var refreshInterval = bannerOptions.Q<IntegerField>("RefreshInterval");
             refreshInterval.SetValueWithoutNotify(Math.Max(0, (int)MsnPwaBuildProcessor.Field(settings, "bannerRefreshInterval")));
@@ -46,18 +53,14 @@ namespace PrimeGames.SDK.Editor {
                 MsnPwaBuildProcessor.SetField(settings, "bannerRefreshInterval", value);
                 save();
             });
+            content.Add(view);
         }
 
-        private static List<string> Sizes(string mode) => mode == "Responsive"
-            ? new List<string> { "320x50", "728x90", "300x250", "468x60", "970x90", "160x600", "336x280", "300x600", "970x250", "250x250", "120x600" }
-            : new List<string> { "320x50", "728x90", "300x250", "468x60", "320x100" };
-
-        private static void BindDropdown(DropdownField field, List<string> options, string value, Action<string> changed, string fallback = null) {
-            int index = options.IndexOf(value);
-            if (index < 0) index = Math.Max(0, options.IndexOf(fallback));
-            field.choices = options;
-            field.index = index;
-            field.RegisterValueChangedCallback(e => changed(e.newValue));
+        private static string SetBannerSizes(DropdownField field, string mode, PropertyGroup settings) {
+            var sizes = mode == "Responsive"
+                ? new List<string> { "320x50", "728x90", "300x250", "468x60", "970x90", "160x600", "336x280", "300x600", "970x250", "250x250", "120x600" }
+                : new List<string> { "320x50", "728x90", "300x250", "468x60", "320x100" };
+            return ConfigurationInspector.SetDropdownChoices(field, sizes, (string)MsnPwaBuildProcessor.Field(settings, "bannerSize"), "320x50");
         }
     }
 }

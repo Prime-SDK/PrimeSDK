@@ -1,5 +1,6 @@
 using PrimeGames.SDK.Common;
 using System;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
@@ -7,44 +8,41 @@ using UnityEngine.UIElements;
 
 namespace PrimeGames.SDK.Editor {
     internal static class MsnConfigurationControls {
-        internal static void Create(VisualElement content, PropertyGroup settings, Action save, Action refresh) {
+        internal static void Create(VisualElement content, PropertyGroup settings, Action save) {
             var view = VisualTreeReference.LoadVisualTree("PrimeMsnSettings").CloneTree();
-            content.Add(view);
             var id = view.Q<TextField>("GameId");
             id.SetValueWithoutNotify((string)MsnPwaBuildProcessor.Field(settings, "gameId"));
             id.RegisterValueChangedCallback(e => { MsnPwaBuildProcessor.SetField(settings, "gameId", e.newValue.Trim()); save(); });
             var interval = view.Q<FloatField>("InterstitialInterval");
             interval.SetValueWithoutNotify((float)MsnPwaBuildProcessor.Field(settings, "interstitialInterval"));
             interval.RegisterValueChangedCallback(e => { float value = Mathf.Max(0, e.newValue); MsnPwaBuildProcessor.SetField(settings, "interstitialInterval", value); interval.SetValueWithoutNotify(value); save(); });
-            var positions = new System.Collections.Generic.List<string> { "top", "bottom", "left", "right", "topleft", "topright", "bottomleft", "bottomright" };
-            string position = (string)MsnPwaBuildProcessor.Field(settings, "bannerPosition");
-            if (!positions.Contains(position)) position = "bottom";
+            var positions = new List<string> { "top", "bottom", "left", "right", "topleft", "topright", "bottomleft", "bottomright" };
             var bannerPosition = view.Q<DropdownField>("BannerPosition");
-            bannerPosition.choices = positions;
-            bannerPosition.index = positions.IndexOf(position);
+            var bannerSize = view.Q<DropdownField>("BannerSize");
+            string position = ConfigurationInspector.SetDropdownChoices(bannerPosition, positions,
+                (string)MsnPwaBuildProcessor.Field(settings, "bannerPosition"), "bottom");
+            SetBannerSizes(bannerSize, position, settings);
             bannerPosition.RegisterValueChangedCallback(e => {
                 MsnPwaBuildProcessor.SetField(settings, "bannerPosition", e.newValue);
-                var allowed = BannerSizes(e.newValue);
-                if (!allowed.Contains((string)MsnPwaBuildProcessor.Field(settings, "bannerSize")))
-                    MsnPwaBuildProcessor.SetField(settings, "bannerSize", allowed[0]);
-                save(); refresh();
+                string selectedSize = SetBannerSizes(bannerSize, e.newValue, settings);
+                MsnPwaBuildProcessor.SetField(settings, "bannerSize", selectedSize);
+                save();
             });
-            var sizes = BannerSizes(position);
-            string size = (string)MsnPwaBuildProcessor.Field(settings, "bannerSize");
-            var bannerSize = view.Q<DropdownField>("BannerSize");
-            bannerSize.choices = sizes;
-            bannerSize.index = Math.Max(0, sizes.IndexOf(size));
             bannerSize.RegisterValueChangedCallback(e => { MsnPwaBuildProcessor.SetField(settings, "bannerSize", e.newValue); save(); });
             var warning = view.Q<Toggle>("PaymentWarning");
             warning.SetValueWithoutNotify((bool)MsnPwaBuildProcessor.Field(settings, "showPaymentWarning"));
-            warning.RegisterValueChangedCallback(e => { MsnPwaBuildProcessor.SetField(settings, "showPaymentWarning", e.newValue); save(); refresh(); });
-            var languages = new System.Collections.Generic.List<string> { "Auto" };
+            var languages = new List<string> { "Auto" };
             languages.AddRange(Enum.GetNames(typeof(LanguageType)));
             int language = (int)MsnPwaBuildProcessor.Field(settings, "paymentWarningLanguage");
             var warningLanguage = view.Q<DropdownField>("PaymentWarningLanguage");
             warningLanguage.choices = languages;
-            warningLanguage.index = Mathf.Clamp(language + 1, 0, languages.Count - 1);
+            warningLanguage.SetValueWithoutNotify(languages[Mathf.Clamp(language + 1, 0, languages.Count - 1)]);
             warningLanguage.SetEnabled(warning.value);
+            warning.RegisterValueChangedCallback(e => {
+                MsnPwaBuildProcessor.SetField(settings, "showPaymentWarning", e.newValue);
+                warningLanguage.SetEnabled(e.newValue);
+                save();
+            });
             warningLanguage.RegisterValueChangedCallback(e => { MsnPwaBuildProcessor.SetField(settings, "paymentWarningLanguage", languages.IndexOf(e.newValue) - 1); save(); });
             var icon = view.Q<ObjectField>("GameIcon");
             icon.objectType = typeof(Texture2D);
@@ -52,13 +50,18 @@ namespace PrimeGames.SDK.Editor {
             icon.SetValueWithoutNotify(AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GUIDToAssetPath((string)MsnPwaBuildProcessor.Field(settings, "gameIconGuid"))));
             icon.RegisterValueChangedCallback(e => { MsnPwaBuildProcessor.SetField(settings, "gameIconGuid", AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(e.newValue))); save(); });
             view.Q<Button>("EditManifest").clicked += () => MsnManifestEditor.Open(settings, save);
+            content.Add(view);
         }
-        private static System.Collections.Generic.List<string> BannerSizes(string position) => new(position switch {
-            "top" => new[] { "320x50", "728x90", "970x250" },
-            "left" or "right" => new[] { "320x50", "300x250", "300x600", "160x600" },
-            "topleft" or "topright" or "bottomleft" or "bottomright" => new[] { "300x250" },
-            _ => new[] { "320x50" }
-        });
+
+        private static string SetBannerSizes(DropdownField field, string position, PropertyGroup settings) {
+            var sizes = new List<string>(position switch {
+                "top" => new[] { "320x50", "728x90", "970x250" },
+                "left" or "right" => new[] { "320x50", "300x250", "300x600", "160x600" },
+                "topleft" or "topright" or "bottomleft" or "bottomright" => new[] { "300x250" },
+                _ => new[] { "320x50" }
+            });
+            return ConfigurationInspector.SetDropdownChoices(field, sizes, (string)MsnPwaBuildProcessor.Field(settings, "bannerSize"), sizes[0]);
+        }
     }
     internal sealed class MsnManifestEditor : EditorWindow {
         private object settings;

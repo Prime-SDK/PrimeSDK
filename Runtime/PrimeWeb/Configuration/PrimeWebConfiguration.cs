@@ -1,5 +1,7 @@
 using PrimeGames.SDK.Common;
 using System;
+using PrimeGames.SDK.Viverse;
+using UnityEngine;
 
 namespace PrimeGames.SDK.PrimeWeb {
 
@@ -18,12 +20,29 @@ namespace PrimeGames.SDK.PrimeWeb {
             typeof(YandexGames_PropertyGroup),
             typeof(MSN_PropertyGroup),
             typeof(YouTubePlayables_PropertyGroup),
+            typeof(Viverse_PropertyGroup),
             typeof(Xiaomi_PropertyGroup),
             typeof(LaggedNew_PropertyGroup),
             typeof(CrazyGames_PropertyGroup),
             typeof(GameDistribution_PropertyGroup),
             typeof(Poki_PropertyGroup)
         };
+
+        public static bool UseViverse => ViverseRuntime.IsActive(() => JsonUtility.ToJson(new PlatformSettings(PreferencesReader.CreateReader())));
+
+        public static Type GetViverseProvider(Type interfaceType, string selectedProvider) {
+            Type provider = interfaceType == typeof(IAds) ? typeof(ViverseAds)
+                : interfaceType == typeof(IData) ? typeof(ViverseData)
+                : interfaceType == typeof(IAchievements) ? typeof(ViverseAchievements)
+                : interfaceType == typeof(IGameplayReporter) ? typeof(ViverseGameplayReporter)
+                : interfaceType == typeof(IPayments) ? typeof(ViversePayments)
+                : interfaceType == typeof(IPlatformInfo) ? typeof(PrimeWebPlatformInfo)
+                : interfaceType == typeof(IPlayerAccount) ? typeof(ViversePlayerAccount) : null;
+            if (provider == null) return null;
+            string standardProvider = "PrimeWeb" + interfaceType.Name.Substring(1);
+            return selectedProvider == standardProvider || selectedProvider == provider.Name ||
+                (interfaceType == typeof(IPlatformInfo) && selectedProvider == "ViversePlatformInfo") ? provider : null;
+        }
 
         public override string AchievementsProviderName { get; } = nameof(PrimeWebAchievements);
         public override string AdsProviderName { get; } = nameof(PrimeWebAds);

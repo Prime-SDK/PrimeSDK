@@ -35,10 +35,11 @@ namespace PrimeGames.SDK.Editor {
 
         private void OnEnable() {
             ToolkitWindow.LayoutPreferencesChanged += ReloadLayoutPreferences;
-            SetReleaseNotes(PrimeSDKUpdateService.GetLocalBacklog());
+            PrimeSDKBacklog localBacklog = PrimeSDKUpdateService.GetLocalBacklog();
+            SetReleaseNotes(localBacklog);
             BuildView();
             RefreshState();
-            RefreshBacklog();
+            RefreshBacklog(localBacklog);
         }
 
         private void OnDisable() => ToolkitWindow.LayoutPreferencesChanged -= ReloadLayoutPreferences;
@@ -160,9 +161,12 @@ namespace PrimeGames.SDK.Editor {
             return builder.ToString().TrimEnd();
         }
 
-        private async void RefreshBacklog() {
-            PrimeSDKBacklog backlog = await PrimeSDKUpdateService.GetLatestBacklog();
-            if (!SetReleaseNotes(backlog)) {
+        private async void RefreshBacklog(PrimeSDKBacklog localBacklog) {
+            PrimeSDKBacklog publishedBacklog = await PrimeSDKUpdateService.GetLatestBacklog();
+            if (publishedBacklog?.Releases == null || publishedBacklog.Releases.Length == 0) {
+                return;
+            }
+            if (!SetReleaseNotes(PrimeSDKUpdateService.MergeBacklogs(localBacklog, publishedBacklog))) {
                 return;
             }
             BuildView();

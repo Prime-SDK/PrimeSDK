@@ -42,7 +42,8 @@ namespace PrimeGames.SDK.Common {
         QATool,
         Discord,
         GamePush,
-        YouTubePlayables = 42,
+        Viverse,
+        YouTubePlayables,
     }
 
 }

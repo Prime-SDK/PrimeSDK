@@ -80,6 +80,22 @@ namespace PrimeGames.SDK {
 
         private TInterface CreateExternalProvider<TInterface>() where TInterface : class {
             Type interfaceType = typeof(TInterface);
+#if UNITY_WEBGL
+            if (ConfigurationName == nameof(PrimeGames.SDK.PrimeWeb.PrimeWebConfiguration)) {
+                string rootName = ExternalMapping.GetRootInterface(interfaceType)?.Name ?? interfaceType.Name;
+                string selected = preferencesReader.GetModuleString(ConfigurationName, rootName, interfaceType.Name.Substring(1) + "Provider");
+                Type runtimeProvider = PrimeGames.SDK.PrimeWeb.PrimeWebConfiguration.GetViverseProvider(interfaceType, selected);
+                bool legacyViverseProvider = runtimeProvider != null && selected.StartsWith("Viverse", StringComparison.Ordinal);
+                if (runtimeProvider != null && (PrimeGames.SDK.PrimeWeb.PrimeWebConfiguration.UseViverse || legacyViverseProvider)) {
+                    if (!PrimeGames.SDK.PrimeWeb.PrimeWebConfiguration.UseViverse) {
+                        runtimeProvider = ExternalMapping.GetProviderType("PrimeWeb" + interfaceType.Name.Substring(1), interfaceType);
+                    }
+                    var instance = (TInterface)Activator.CreateInstance(runtimeProvider, CreateConstructorArguments(runtimeProvider));
+                    providerContainer.Register(interfaceType, instance);
+                    return instance;
+                }
+            }
+#endif
             if (ExternalMapping.TryCreateProviderForConfiguration(ConfigurationName, providerContainer, out TInterface explicitProvider) == false) {
                 return null;
             }
