@@ -1,0 +1,83 @@
+.prime-optimizer-scroll { flex-grow: 1; min-height: 0; }
+.prime-optimizer-content { padding: 14px 18px 18px; }
+.prime-optimizer-panel {
+    background-color: rgb(14, 15, 16);
+    border-width: 1px;
+    border-color: rgba(255, 107, 0, 0.25);
+}
+.prime-optimizer-wizard { padding: 10px 14px; margin-top: 12px; }
+.prime-optimizer-main-title {
+    font-size: 20px;
+    -unity-font-style: bold;
+    color: rgb(255, 125, 20);
+}
+.prime-optimizer-section-title {
+    margin-top: 12px;
+    margin-bottom: 4px;
+    -unity-font-style: bold;
+    color: rgb(255, 125, 20);
+}
+.prime-optimizer-description { white-space: normal; margin-top: 4px; margin-bottom: 8px; }
+.prime-optimizer-summary, .prime-wrap-actions, .prime-optimizer-steps { flex-direction: row; }
+.prime-optimizer-summary { margin-top: 8px; }
+.prime-optimizer-steps { margin-top: 8px; }
+.prime-optimizer-steps > Button { flex-grow: 1; min-height: 24px; }
+.prime-toolkit-root .prime-optimizer-steps > .prime-optimizer-active-step {
+    background-color: rgba(255, 107, 0, 0.75);
+    color: white;
+}
+.prime-optimizer-summary-item { flex-grow: 1; flex-basis: 0; min-width: 0; margin-right: 8px; margin-bottom: 8px; }
+.prime-narrow-content .prime-optimizer-summary-item { flex-basis: auto; margin-right: 0; }
+.prime-optimizer-summary-card { min-height: 86px; padding: 10px 12px; }
+.prime-toolkit-root .prime-optimizer-card-title { color: rgb(255, 125, 20); font-size: 11px; -unity-font-style: bold; }
+.prime-toolkit-root .prime-optimizer-card-value { font-size: 18px; -unity-font-style: bold; margin-top: 4px; }
+.prime-toolkit-root .prime-optimizer-card-detail { color: rgb(174, 174, 174); font-size: 11px; white-space: normal; }
+.prime-optimizer-data-row {
+    flex-direction: row;
+    align-items: center;
+    min-height: 30px;
+    padding: 0 10px;
+    border-bottom-width: 1px;
+    border-bottom-color: rgba(255, 255, 255, 0.05);
+}
+.prime-optimizer-row-category { width: 120px; -unity-font-style: bold; }
+.prime-optimizer-row-count { width: 72px; }
+.prime-toolkit-root .prime-optimizer-row-size { width: 100px; color: rgb(255, 125, 20); -unity-font-style: bold; }
+.prime-optimizer-bar-frame { flex-grow: 1; min-width: 0; height: 8px; background-color: rgb(31, 31, 33); }
+.prime-optimizer-bar { height: 8px; background-color: rgb(255, 107, 0); }
+.prime-narrow-content .prime-optimizer-row-category { width: 72px; }
+.prime-narrow-content .prime-optimizer-row-count { width: 30px; }
+.prime-narrow-content .prime-optimizer-row-size { width: 70px; }
+.prime-optimizer-candidate-header { padding: 10px 12px; margin-bottom: 8px; }
+.prime-optimizer-candidate-title { font-size: 15px; -unity-font-style: bold; }
+.prime-optimizer-candidate-stats { margin-top: 6px; white-space: normal; }
+.prime-toolkit-root .prime-optimizer-note { color: rgb(174, 174, 174); margin: 10px; white-space: normal; }
+.prime-optimizer-selection { margin: 8px 0; }
+.prime-optimizer-wizard-navigation { margin-top: 14px; flex-direction: row; align-items: center; }
+.prime-optimizer-wizard-navigation > Button { width: 110px; }
+.prime-optimizer-wizard-navigation > #CurrentStep { flex-grow: 1; -unity-text-align: middle-center; -unity-font-style: bold; }
+.prime-narrow-content .prime-optimizer-wizard-navigation > Button { width: 64px; }
+.prime-toolkit-root #ApplySelected { width: 180px; min-height: 28px; }
+.prime-narrow-content .prime-optimizer-summary { flex-direction: column; }
+.prime-narrow-content .prime-wrap-actions, .prime-narrow-content .prime-optimizer-steps { flex-wrap: wrap; }
+.prime-optimizer-settings { padding: 8px 10px; }
+.prime-optimizer-setting {
+    max-width: 720px;
+    min-height: 26px;
+    margin-bottom: 2px;
+}
+.prime-toolkit-root .prime-optimizer-setting > .unity-base-field__label {
+    min-width: 185px;
+    width: 35%;
+    white-space: normal;
+}
+.prime-toolkit-root .prime-narrow-content .prime-optimizer-setting > .unity-base-field__label {
+    min-width: 118px;
+    max-width: 45%;
+}
+.prime-candidate { flex-direction: row; align-items: center; height: 24px; }
+.prime-candidate-toggle { width: 24px; flex-shrink: 0; }
+.prime-candidate-size { width: 88px; color: rgb(255, 125, 20); }
+.prime-candidate-category { width: 76px; }
+.prime-candidate-path { flex-grow: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.prime-narrow-content .prime-candidate-category { display: none; }

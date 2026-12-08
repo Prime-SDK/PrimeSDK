@@ -1,0 +1,16 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="True">
+    <ui:VisualElement class="prime-optimizer-panel prime-optimizer-settings">
+        <ui:Toggle name="OptimizeAudio" label="Enable audio optimization" class="prime-optimizer-setting" />
+        <ui:Toggle name="AudioForceToMono" label="Force To Mono" class="prime-optimizer-setting" />
+        <ui:Toggle name="AudioOverrideForceToMono" label="Override Force To Mono" class="prime-optimizer-setting" />
+        <ui:Toggle name="AudioLoadInBackground" label="Load In Background" class="prime-optimizer-setting" />
+        <ui:Toggle name="AudioOverrideLoadInBackground" label="Override Load In Background" class="prime-optimizer-setting" />
+        <ui:Toggle name="AudioPreloadAudioData" label="Preload Audio Data" class="prime-optimizer-setting" />
+        <ui:Toggle name="AudioOverridePreloadAudioData" label="Override Preload Audio Data" class="prime-optimizer-setting" />
+        <ui:EnumField name="AudioLoadType" label="Load Type" class="prime-optimizer-setting" />
+        <ui:EnumField name="AudioCompressionFormat" label="Compression Format" class="prime-optimizer-setting" />
+        <ui:Slider name="AudioQuality" label="Quality" class="prime-optimizer-setting" low-value="0.01" high-value="1" show-input-field="true" />
+        <ui:EnumField name="AudioSampleRateSetting" label="Sample Rate" class="prime-optimizer-setting" />
+        <uie:EnumFlagsField name="AudioExtensions" label="Extensions" class="prime-optimizer-setting" />
+    </ui:VisualElement>
+</ui:UXML>

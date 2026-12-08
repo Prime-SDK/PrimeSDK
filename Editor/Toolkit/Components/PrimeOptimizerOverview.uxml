@@ -1,0 +1,5 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="True">
+    <ui:VisualElement name="Cards" class="prime-optimizer-summary" />
+    <ui:Label name="AnalysisRequired" text="Run Build &amp; Analyze or Analyze Only to find build scene dependencies." class="prime-optimizer-note" />
+    <ui:Label name="ReviewSettings" text="Use the next steps to review candidates and tune import settings." class="prime-optimizer-note" />
+</ui:UXML>

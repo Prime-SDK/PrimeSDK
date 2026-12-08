@@ -17,6 +17,7 @@ namespace PrimeGames.SDK.PrimeWeb {
             typeof(Y8New_PropertyGroup),
             typeof(YandexGames_PropertyGroup),
             typeof(MSN_PropertyGroup),
+            typeof(YouTubePlayables_PropertyGroup),
             typeof(Xiaomi_PropertyGroup),
             typeof(LaggedNew_PropertyGroup),
             typeof(CrazyGames_PropertyGroup),

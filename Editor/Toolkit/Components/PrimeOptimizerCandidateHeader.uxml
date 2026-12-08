@@ -1,0 +1,6 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="True">
+    <ui:VisualElement class="prime-optimizer-panel prime-optimizer-candidate-header">
+        <ui:Label name="Title" class="prime-optimizer-candidate-title" />
+        <ui:Label name="Stats" class="prime-optimizer-candidate-stats" />
+    </ui:VisualElement>
+</ui:UXML>

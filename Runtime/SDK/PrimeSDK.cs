@@ -6,8 +6,6 @@ namespace PrimeGames.SDK {
     [Root, Preserve]
     public partial class PrimeSDK {
 
-        public const string Version = "5.2.7";
-
         private PrimeSDK(MainFactory factory) {
             Logger.CreateText(this, $"Starting up. Version {Version}");
 
@@ -39,3 +37,7 @@ namespace PrimeGames.SDK {
     }
 
 }
+
+
+
+

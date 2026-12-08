@@ -16,7 +16,6 @@ namespace PrimeGames.SDK.Editor {
         private readonly List<APIFinding> findings = new();
         private readonly List<APIFinding> visibleFindings = new();
         private Label statusLabel;
-        private VisualElement resultsContainer;
         private ListView resultsList;
         private VisualTreeAsset resultItemTemplate;
 
@@ -28,22 +27,12 @@ namespace PrimeGames.SDK.Editor {
             resultItemTemplate = VisualTreeReference.LoadVisualTree("APIAnalyzerResultItem");
 
             statusLabel = this.Q<Label>("Status");
-            resultsContainer = this.Q<VisualElement>("Results");
-            InitializeResultsList();
+            resultsList = this.Q<ListView>("Results");
+            resultsList.makeItem = CreateListItem;
+            resultsList.bindItem = BindListItem;
 
             this.Q<Button>("Scan").clicked += Scan;
             this.Q<Button>("Convert").clicked += Convert;
-        }
-
-        private void InitializeResultsList() {
-            resultsList = new ListView {
-                fixedItemHeight = 96,
-                selectionType = SelectionType.None,
-                makeItem = CreateListItem,
-                bindItem = BindListItem
-            };
-            resultsList.AddToClassList("api-analyzer-results-list");
-            resultsContainer.Add(resultsList);
         }
 
         private void Scan() {
@@ -144,13 +133,13 @@ namespace PrimeGames.SDK.Editor {
         private void Convert() {
             List<APIFinding> convertible = findings.Where(finding => finding.CanConvert).ToList();
             if (convertible.Count == 0) {
-                EditorUtility.DisplayDialog("PrimeSDK API Analyzer", "No convertible API usages found. Run Scan first.", "OK");
+                PrimeEditorDialog.Confirm("PrimeSDK API Analyzer", "No convertible API usages found. Run Scan first.", "OK");
                 return;
             }
 
             int fileCount = convertible.Select(finding => finding.Path).Distinct().Count();
             string summary = BuildConvertSummary(convertible);
-            bool confirmed = EditorUtility.DisplayDialog(
+            bool confirmed = PrimeEditorDialog.Confirm(
                 "PrimeSDK API Analyzer",
                 $"Experimental Convert will update {convertible.Count} usages in {fileCount} files.\n\n{summary}\n\nAd and IAP keyword findings will not be changed.\n\nContinue?",
                 "Convert",

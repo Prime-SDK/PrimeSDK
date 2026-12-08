@@ -4,6 +4,8 @@ namespace PrimeGames.SDK.Common {
 
     public class Inspector : VisualElement {
 
+        public new class UxmlFactory : UxmlFactory<Inspector, UxmlTraits> { }
+
         private const string INSPECTOR_CONTENT_ELEMENT = "inspector-content";
         private const string FOOTER_CONTENT_ELEMENT = "footer-content";
 

@@ -16,6 +16,10 @@ namespace PrimeGames.SDK.Common
         protected float configuredCountdownStartDelaySeconds;
         protected Func<string> configuredCountdownTitleProvider;
         protected Func<string> configuredCountdownMessageProvider;
+        protected bool continuePromptAfterInterstitialClose;
+        protected bool continuePromptAfterRewardedClose;
+        protected bool continuePromptAfterCountdownClose;
+        protected Func<LanguageType> continuePromptLanguageProvider = () => LanguageType.English;
         private bool invokingInterstitialAfterCountdown;
         private Action activeCountdownCancel;
         private bool countdownStopped;
@@ -106,6 +110,10 @@ namespace PrimeGames.SDK.Common
 
             try
             {
+                bool continuePromptAfterClose = invokingInterstitialAfterCountdown
+                    ? continuePromptAfterCountdownClose
+                    : continuePromptAfterInterstitialClose;
+
                 // Check availability
                 if (!IsInterstitialAvailable)
                 {
@@ -144,9 +152,11 @@ namespace PrimeGames.SDK.Common
                     }
                 }
                 // Invoke interstitial
+                bool wasOpened = false;
                 void onOpenCallback()
                 {
                     Logger.CreateText(this, nameof(onOpenCallback));
+                    wasOpened = true;
                     parameters.OnOpen?.Invoke();
                     PauseSourceEvent pauseSourceEvent = new(nameof(InvokeInterstitial), true);
                     eventAggregator.Publish(this, pauseSourceEvent);
@@ -159,8 +169,7 @@ namespace PrimeGames.SDK.Common
                     {
                         lastInterstitialSuccess = DateTime.Now;
                     }
-                    PauseSourceEvent pauseSourceEvent = new(nameof(InvokeInterstitial), false);
-                    eventAggregator.Publish(this, pauseSourceEvent);
+                    CloseAdPause(nameof(InvokeInterstitial), continuePromptAfterClose && wasOpened);
                 }
                 void onAdBlockDetectedCallback()
                 {
@@ -370,6 +379,18 @@ namespace PrimeGames.SDK.Common
             configuredPauseDuringCountdown = pauseDuringCountdown;
             configuredCountdownAdsIntervalSeconds = adsIntervalSeconds;
             configuredCountdownStartDelaySeconds = Math.Max(0.0f, startDelaySeconds);
+        }
+
+        protected void ConfigureContinuePromptAfterAdClose(bool interstitial, bool rewarded, bool countdown)
+        {
+            continuePromptAfterInterstitialClose = interstitial;
+            continuePromptAfterRewardedClose = rewarded;
+            continuePromptAfterCountdownClose = countdown;
+        }
+
+        protected void ConfigureContinuePromptLanguage(Func<LanguageType> languageProvider)
+        {
+            continuePromptLanguageProvider = languageProvider ?? (() => LanguageType.English);
         }
 
         protected static int ToAdsIntervalSeconds(float seconds)
@@ -586,9 +607,11 @@ namespace PrimeGames.SDK.Common
                     return;
                 }
                 // Invoke rewarded
+                bool wasOpened = false;
                 void onOpenCallback()
                 {
                     Logger.CreateText(this, nameof(onOpenCallback));
+                    wasOpened = true;
                     parameters.OnOpen?.Invoke();
                     PauseSourceEvent pauseSourceEvent = new(nameof(InvokeRewarded), true);
                     eventAggregator.Publish(this, pauseSourceEvent);
@@ -605,8 +628,7 @@ namespace PrimeGames.SDK.Common
                             lastRewardedSuccessByTag[parameters.PlacementId] = lastRewardedSuccess;
                         }
                     }
-                    PauseSourceEvent pauseSourceEvent = new(nameof(InvokeRewarded), false);
-                    eventAggregator.Publish(this, pauseSourceEvent);
+                    CloseAdPause(nameof(InvokeRewarded), continuePromptAfterRewardedClose && wasOpened);
                 }
                 void onAdBlockDetectedCallback()
                 {
@@ -636,6 +658,34 @@ namespace PrimeGames.SDK.Common
             InvokeRewarded(parameters);
         }
 
+        private void CloseAdPause(string pauseSource, bool showContinuePrompt)
+        {
+            if (!showContinuePrompt)
+            {
+                eventAggregator.Publish(this, new PauseSourceEvent(pauseSource, false));
+                return;
+            }
+
+            AdsContinuePromptView.ShowContinuePrompt(GetContinuePromptLanguage(), () =>
+            {
+                eventAggregator.Publish(this, new PauseSourceEvent(pauseSource, false));
+            });
+        }
+
+        private LanguageType GetContinuePromptLanguage()
+        {
+            try
+            {
+                return continuePromptLanguageProvider?.Invoke() ?? LanguageType.English;
+            }
+            catch (Exception exception)
+            {
+                Logger.CreateError(this, nameof(GetContinuePromptLanguage), exception);
+                return LanguageType.English;
+            }
+        }
+
     }
 
 }
+

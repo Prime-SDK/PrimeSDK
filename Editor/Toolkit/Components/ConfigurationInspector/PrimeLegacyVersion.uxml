@@ -1,0 +1,6 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:prime="PrimeGames.SDK.Common" editor-extension-mode="True">
+    <ui:VisualElement class="legacy-version-section">
+        <ui:Label text="Legacy Version" class="legacy-version-title" picking-mode="Ignore" />
+        <prime:BoolField name="LegacyVersion" />
+    </ui:VisualElement>
+</ui:UXML>

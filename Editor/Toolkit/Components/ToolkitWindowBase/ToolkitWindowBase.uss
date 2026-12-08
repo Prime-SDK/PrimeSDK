@@ -18,6 +18,7 @@
 }
 
 .prime-header-logo {
+    background-image: url("../../Textures/PrimeSDK-Light-Small.png");
     width: 238px;
     height: 50px;
     background-size: contain;
@@ -27,7 +28,7 @@
 .prime-body {
     flex-grow: 1;
     width: 100%;
-    height: 100%;
+    min-height: 0;
     flex-direction: row;
 }
 
@@ -42,6 +43,7 @@
 }
 
 .prime-navigation-watermark {
+    background-image: url("../../Textures/IconPrime.png");
     position: absolute;
     left: -36px;
     bottom: 16px;
@@ -54,9 +56,47 @@
 .prime-viewport {
     flex-grow: 1;
     flex-shrink: 1;
+    min-width: 0;
+    min-height: 0;
     padding-left: 12px;
     padding-right: 12px;
     background-color: rgb(10, 11, 12);
+}
+
+.prime-divider {
+    display: none;
+    width: 5px;
+    flex-shrink: 0;
+    background-color: rgba(255, 107, 0, 0.16);
+}
+
+.prime-divider:hover, .prime-divider--dragging {
+    background-color: rgb(255, 107, 0);
+}
+
+.prime-inspector-toggle {
+    display: none;
+    margin-left: auto;
+}
+
+.prime-toolkit-root .prime-panel-control-visible { display: flex; }
+.prime-toolkit-root .prime-inspector-hidden { display: none; }
+.prime-navigation #NavigationList > .navigation-list-item { padding-left: 15px; }
+
+.prime-compact-navigation .item-name,
+.prime-compact-navigation .prime-navigation-watermark {
+    display: none;
+}
+
+.prime-compact-navigation .item-icon {
+    margin-right: 0;
+}
+
+.prime-overlay-inspector {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
 }
 
 .prime-inspector {
@@ -78,6 +118,8 @@
     background-color: rgba(0, 0, 0, 0.66);
     transition-duration: 0.2s;
 }
+
+.prime-toolkit-root .prime-wait-overlay-visible { display: flex; }
 
 .prime-wait-label {
     flex-grow: 1;
@@ -122,13 +164,17 @@
 
 .prime-sdk-info {
     color: rgb(255, 126, 22);
+    margin-right: 0;
 }
+
+.prime-footer-has-update .prime-sdk-info { margin-right: 8px; }
 
 .prime-debug-info {
     flex-grow: 1;
 }
 
 .prime-updates-label {
+    display: none;
     margin-top: 0;
     margin-right: 10px;
     margin-bottom: 0;
@@ -145,6 +191,8 @@
     font-size: 11px;
     -unity-text-align: middle-center;
 }
+
+.prime-footer-has-update .prime-updates-label { display: flex; }
 
 .header-button {
     flex-grow: 0;
@@ -308,4 +356,53 @@
     border-top-color: rgba(255, 107, 0, 0.22);
     border-bottom-color: rgba(255, 107, 0, 0.22);
     background-color: rgb(17, 18, 20);
+}
+
+.prime-settings-scroll {
+    flex-grow: 1;
+    min-height: 0;
+}
+
+.prime-view-content {
+    padding: 14px 18px 18px;
+}
+
+.prime-toolkit-root .prime-view-header {
+    flex-shrink: 0;
+    background-color: rgb(14, 15, 16);
+    border-top-width: 3px;
+    border-top-color: rgb(255, 125, 20);
+    padding: 12px 16px 14px;
+}
+
+.prime-toolkit-root .prime-view-title {
+    -unity-font-style: bold;
+    font-size: 22px;
+    color: rgb(255, 125, 20);
+}
+
+.prime-settings-controls {
+    margin-top: 12px;
+}
+
+.prime-build-toggle { margin: 5px 10px 0; }
+
+.prime-view-error {
+    margin: 12px 0 0 12px;
+    white-space: normal;
+}
+
+.prime-settings-scroll #ResetLayout {
+    align-self: flex-start;
+    margin-top: 8px;
+}
+
+.prime-toolkit-root .prime-narrow-inspector .unity-base-field__label {
+    min-width: 90px;
+    max-width: 48%;
+    white-space: normal;
+}
+
+.prime-narrow-inspector .unity-base-field__input {
+    min-width: 0;
 }

@@ -1,0 +1,47 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="True">
+    <Style src="PrimeBuildOptimizer.uss" />
+    <ui:ScrollView class="prime-optimizer-scroll">
+        <ui:VisualElement class="prime-optimizer-content">
+            <ui:VisualElement class="prime-optimizer-panel prime-view-header">
+                <ui:Label text="Build Optimizer" class="prime-view-title" />
+                <ui:Label text="Analyze build dependencies and optimize imported assets." class="prime-optimizer-description" />
+                <ui:VisualElement class="prime-wrap-actions">
+                    <ui:Button name="BuildAndAnalyze" text="Build &amp; Analyze" />
+                    <ui:Button name="AnalyzeOnly" text="Analyze Only" />
+                    <ui:Button name="OpenReports" text="Open Reports" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:Label name="Status" text="No analysis yet." class="prime-optimizer-description" />
+            <ui:VisualElement name="SummaryCards" class="prime-optimizer-summary" />
+            <ui:Label text="Build Breakdown" class="prime-optimizer-section-title" />
+            <ui:VisualElement class="prime-optimizer-panel">
+                <ui:Label name="NoBreakdown" text="No analysis data. Click Build &amp; Analyze or Analyze Only." class="prime-optimizer-note" />
+                <ui:VisualElement name="Categories" />
+            </ui:VisualElement>
+            <ui:Label text="Largest Assets" class="prime-optimizer-section-title" />
+            <ui:VisualElement class="prime-optimizer-panel">
+                <ui:Label name="NoTopAssets" text="Largest assets will appear here after analysis." class="prime-optimizer-note" />
+                <ui:VisualElement name="TopAssets" />
+            </ui:VisualElement>
+            <ui:VisualElement class="prime-optimizer-panel prime-optimizer-wizard">
+                <ui:Label text="Optimize Assets" class="prime-optimizer-main-title" />
+                <ui:DropdownField name="AssetScope" label="Asset Scope" />
+                <ui:VisualElement class="prime-optimizer-steps">
+                    <ui:Button name="Overview" text="1 Overview" />
+                    <ui:Button name="Textures" text="2 Textures" />
+                    <ui:Button name="Audio" text="3 Audio" />
+                    <ui:Button name="Models" text="4 Models" />
+                    <ui:Button name="Materials" text="5 Materials" />
+                    <ui:Button name="Apply" text="6 Apply" />
+                </ui:VisualElement>
+                <ui:Label name="WizardStatus" class="prime-optimizer-description" />
+                <ui:VisualElement name="WizardBody" />
+                <ui:VisualElement class="prime-optimizer-wizard-navigation">
+                    <ui:Button name="Back" text="&lt; Back" />
+                    <ui:Label name="CurrentStep" />
+                    <ui:Button name="Next" text="Next &gt;" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:ScrollView>
+</ui:UXML>

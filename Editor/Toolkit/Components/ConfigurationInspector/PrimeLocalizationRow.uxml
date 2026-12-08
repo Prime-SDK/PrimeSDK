@@ -1,0 +1,7 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="True">
+    <ui:VisualElement name="Row" class="countdown-localizations-row">
+        <ui:EnumField name="Language" class="countdown-localizations-language" />
+        <ui:TextField name="Message" class="countdown-localizations-message" />
+        <ui:Button name="Remove" text="-" class="countdown-localizations-remove-button" />
+    </ui:VisualElement>
+</ui:UXML>

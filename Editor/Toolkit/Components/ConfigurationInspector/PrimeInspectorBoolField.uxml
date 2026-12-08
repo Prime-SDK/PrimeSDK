@@ -1,0 +1,3 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:prime="PrimeGames.SDK.Common" editor-extension-mode="True">
+    <prime:BoolField />
+</ui:UXML>

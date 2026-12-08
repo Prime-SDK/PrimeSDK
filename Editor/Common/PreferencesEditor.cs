@@ -11,12 +11,14 @@ namespace PrimeGames.SDK.Editor {
 
     public class PreferencesEditor : PreferencesReader {
 
+        private static Dictionary<string, DictionaryGroup> cachedDefaultValueGroups;
+
         public static bool CheckFileIntegrity() {
             bool hasChanges = false;
             PreferencesEditor preferencesEditor = CreateEditor();
             string editorConfigurationName = preferencesEditor.GetEditorConfigurationName();
             if (string.IsNullOrEmpty(editorConfigurationName)) {
-                preferencesEditor.SetEditorConfigurationName(nameof(EditorConfiguration));
+                preferencesEditor.SetEditorConfigurationName("EditorConfiguration");
                 hasChanges = true;
             }
             string buildConfigurationName = preferencesEditor.GetBuildConfigurationName();
@@ -30,12 +32,43 @@ namespace PrimeGames.SDK.Editor {
         public static PreferencesEditor CreateEditor() {
             Preferences preferences = LoadPreferencesFile();
             PreferencesEditor preferencesEditor = new(preferences);
-            foreach (string configurationName in Mapping.Configurations.Keys) {
-                Configuration configuration = Mapping.CreateConfigurationInstance(configurationName);
-                DictionaryGroup defaultValueGroup = configuration.CreateDefaultValuesGroup();
-                preferencesEditor.InjectDefaultValueGroup(configurationName, defaultValueGroup);
+            foreach (KeyValuePair<string, DictionaryGroup> defaultValueGroup in GetCachedDefaultValueGroups()) {
+                preferencesEditor.InjectDefaultValueGroup(defaultValueGroup.Key, CloneDictionaryGroup(defaultValueGroup.Value));
             }
             return preferencesEditor;
+        }
+
+        private static Dictionary<string, DictionaryGroup> GetCachedDefaultValueGroups() {
+            if (cachedDefaultValueGroups != null) {
+                return cachedDefaultValueGroups;
+            }
+
+            cachedDefaultValueGroups = new Dictionary<string, DictionaryGroup>();
+            foreach (string configurationName in ExternalMapping.Configurations.Keys) {
+                Configuration configuration = ExternalMapping.CreateConfigurationInstance(configurationName);
+                if (configuration == null) {
+                    continue;
+                }
+                cachedDefaultValueGroups[configurationName] = ExternalMapping.CreateDefaultValuesGroup(configuration);
+            }
+            return cachedDefaultValueGroups;
+        }
+
+        private static DictionaryGroup CloneDictionaryGroup(DictionaryGroup source) {
+            DictionaryGroup clone = new();
+            foreach (KeyValuePair<string, bool> pair in source.boolCollection) {
+                clone.boolCollection[pair.Key] = pair.Value;
+            }
+            foreach (KeyValuePair<string, int> pair in source.intCollection) {
+                clone.intCollection[pair.Key] = pair.Value;
+            }
+            foreach (KeyValuePair<string, float> pair in source.floatCollection) {
+                clone.floatCollection[pair.Key] = pair.Value;
+            }
+            foreach (KeyValuePair<string, string> pair in source.stringCollection) {
+                clone.stringCollection[pair.Key] = pair.Value;
+            }
+            return clone;
         }
 
         private static Preferences LoadPreferencesFile() {
@@ -175,3 +208,6 @@ namespace PrimeGames.SDK.Editor {
     }
 
 }
+
+
+

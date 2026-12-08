@@ -1,0 +1,74 @@
+(function () {
+    if (window.__primeYouTube) return;
+    var sdk = typeof ytgame !== 'undefined' ? ytgame : null;
+    var active = !!(sdk && sdk.IN_PLAYABLES_ENV);
+    var expected = !!window.__primeYouTubeExpected || !!(document.currentScript && document.currentScript.getAttribute('data-force-youtube') === 'true');
+    if (expected || active) window.__primeYouTubeExpected = true;
+    var listeners = [];
+    var engine = null;
+    var loopPaused = false;
+    var loading = null;
+    var readyRequested = false;
+    var state = window.__primeYouTube = {
+        active: active, expected: expected, paused: false, audioEnabled: false,
+        firstFrame: false, ready: false, error: '',
+        subscribe: function (callback) { listeners.push(callback); return function () { listeners = listeners.filter(function (entry) { return entry !== callback; }); }; },
+        fail: function (error) { state.error = error && error.message ? error.message : String(error); if (loading) loading.textContent = 'YouTube Playables: ' + state.error; },
+        bindEngine: function (value) { engine = value; apply(); },
+        firstFrameReady: function () {
+            if (!state.firstFrame && sdk && (active || expected)) {
+                sdk.game.firstFrameReady(); state.firstFrame = true;
+                if (readyRequested) state.gameReady();
+            }
+        },
+        gameReady: function () {
+            readyRequested = true;
+            if (!state.firstFrame) return;
+            if (!state.ready) { sdk.game.gameReady(); state.ready = true; }
+            if (loading) { loading.remove(); loading = null; }
+            notify();
+        }
+    };
+    function apply() {
+        if (!engine) return;
+        try {
+            if (!state.paused && loopPaused) { engine.resume(); loopPaused = false; }
+            engine.audio(!state.audioEnabled || state.paused);
+            engine.pauseState(state.paused);
+            if (state.paused && !loopPaused) { engine.pause(); loopPaused = true; }
+        } catch (error) { state.error = String(error); console.error('PrimeSDK YouTube engine bridge:', error); }
+    }
+    function notify() {
+        if (!state.paused) apply();
+        listeners.slice().forEach(function (callback) { try { callback(state); } catch (error) { console.error(error); } });
+        if (state.paused) apply();
+    }
+    if (sdk && (active || expected)) {
+        sdk.system.onPause(function () { state.paused = true; notify(); });
+        sdk.system.onResume(function () { state.paused = false; notify(); });
+        sdk.system.onAudioEnabledChange(function (enabled) { state.audioEnabled = !!enabled; notify(); });
+        state.audioEnabled = !!sdk.system.isAudioEnabled();
+    }
+    function showLoading() {
+        if (!expected && !active) return;
+        loading = document.createElement('div');
+        loading.id = 'prime-youtube-loading';
+        loading.textContent = sdk ? 'Loading…' : 'YouTube Playables SDK could not be loaded. Please reload the game.';
+        if (state.error) loading.textContent = 'YouTube Playables: ' + state.error;
+        loading.setAttribute('role', 'status');
+        loading.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 20px;background:#151515;color:white;font:16px sans-serif;z-index:2147483646;pointer-events:none';
+        document.body.appendChild(loading);
+        if (sdk) requestAnimationFrame(function () { requestAnimationFrame(function () { state.firstFrameReady(); }); });
+        else state.error = 'YouTube Playables SDK must load before game scripts';
+    }
+    function blockInput(event) {
+        if (!state.paused) return;
+        event.stopImmediatePropagation();
+        if (event.cancelable && event.key !== 'Escape') event.preventDefault();
+    }
+    ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseup', 'mousemove', 'touchstart', 'touchend', 'touchmove', 'keydown', 'keyup', 'wheel'].forEach(function (name) {
+        document.addEventListener(name, blockInput, { capture: true, passive: false });
+    });
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLoading, { once: true });
+    else showLoading();
+})();

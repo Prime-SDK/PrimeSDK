@@ -32,6 +32,11 @@ namespace PrimeGames.SDK.PrimeWeb {
                 return;
             }
 
+            if (YouTubePlayablesBridge.IsActive) {
+                YouTubePlayablesBridge.PauseChanged += paused => Register("YouTube", paused);
+                Register("YouTube", YouTubePlayablesBridge.IsPaused);
+            }
+
             try {
                 primeSDK_pause_onPauseChange(OnPauseChangeCallback);
                 OnExternalPauseChange += (isPaused) => {
@@ -46,10 +51,12 @@ namespace PrimeGames.SDK.PrimeWeb {
         }
 
         public void OnApplicationFocus(bool focusStatus) {
+            if (YouTubePlayablesBridge.IsActive) return;
             Register(nameof(OnApplicationFocus), !focusStatus);
         }
 
         public void OnApplicationPause(bool pauseStatus) {
+            if (YouTubePlayablesBridge.IsActive) return;
             Register(nameof(OnApplicationPause), pauseStatus);
         }
 

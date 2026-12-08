@@ -1,0 +1,11 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="True">
+    <ui:VisualElement class="countdown-localizations-section">
+        <ui:VisualElement name="Header" class="countdown-localizations-header">
+            <ui:Label name="Title" class="countdown-localizations-title" picking-mode="Ignore" />
+            <ui:Button name="Toggle" class="countdown-localizations-toggle-button" />
+            <ui:Button name="Add" text="+" class="countdown-localizations-add-button" />
+            <ui:Button name="Reset" text="Reset" class="countdown-localizations-reset-button" />
+        </ui:VisualElement>
+        <ui:VisualElement name="Rows" class="countdown-localizations-list" />
+    </ui:VisualElement>
+</ui:UXML>

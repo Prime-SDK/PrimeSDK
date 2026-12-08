@@ -15,10 +15,10 @@
                 <ui:Label text="WebGL Settings" display-tooltip-when-elided="true" style="-unity-font-style: bold; margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 10px;" />
                 <ui:DropdownField label="Enable Exceptions" choices="Full Without Stacktrace" index="0" name="EnableExceptions" style="margin-top: 5px; margin-left: 10px; margin-right: 10px; margin-bottom: 0;" />
                 <ui:DropdownField label="Compression Format" choices="None,Gzip,Brotli" index="2" name="CompressionFormat" style="margin-top: 5px; margin-left: 10px; margin-right: 10px; margin-bottom: 0;" />
-                <ui:Toggle label="Name Files As Hashes" name="NameFilesAsHashes" style="margin-top: 5px; margin-right: 10px; margin-bottom: 0; margin-left: 10px;" />
-                <ui:Toggle label="Data Caching" name="DataCaching" style="margin-top: 5px; margin-right: 10px; margin-bottom: 0; margin-left: 10px;" />
+                <ui:Toggle label="Name Files As Hashes" name="NameFilesAsHashes" class="prime-build-toggle prime-styled-checkmark" />
+                <ui:Toggle label="Data Caching" name="DataCaching" class="prime-build-toggle prime-styled-checkmark" />
                 <ui:DropdownField label="Debug Symbols" choices="Embedded" index="0" name="DebugSymbols" style="margin-top: 5px; margin-left: 10px; margin-right: 10px; margin-bottom: 0;" />
-                <ui:Toggle label="Decompression Fallback" name="DecompressionFallback" style="margin-top: 5px; margin-right: 10px; margin-bottom: 0; margin-left: 10px;" />
+                <ui:Toggle label="Decompression Fallback" name="DecompressionFallback" class="prime-build-toggle prime-styled-checkmark" />
                 <ui:VisualElement name="separator" style="height: 1px; background-color: rgb(35, 35, 35); margin-top: 10px; margin-right: 0; margin-bottom: 10px;" />
             </ui:VisualElement>
             <ui:VisualElement name="WebGLOutputGroup">
@@ -41,9 +41,9 @@
             <ui:VisualElement name="AndroidOutputGroup">
                 <ui:Label text="Android Output" display-tooltip-when-elided="true" style="-unity-font-style: bold; margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 10px;" />
                 <ui:DropdownField label="Build Format" index="0" name="AndroidBuildFormat" style="margin-top: 5px; margin-left: 10px; margin-right: 10px; margin-bottom: 0;" />
-                <ui:Toggle label="Development Build" name="AndroidDevelopmentBuild" style="margin-top: 5px; margin-right: 10px; margin-bottom: 0; margin-left: 10px;" />
-                <ui:Toggle label="Script Debugging" name="AndroidScriptDebugging" style="margin-top: 5px; margin-right: 10px; margin-bottom: 0; margin-left: 10px;" />
-                <ui:Toggle label="Clean Output Before Build" name="AndroidCleanOutputBeforeBuild" style="margin-top: 5px; margin-right: 10px; margin-bottom: 0; margin-left: 10px;" />
+                <ui:Toggle label="Development Build" name="AndroidDevelopmentBuild" class="prime-build-toggle prime-styled-checkmark" />
+                <ui:Toggle label="Script Debugging" name="AndroidScriptDebugging" class="prime-build-toggle prime-styled-checkmark" />
+                <ui:Toggle label="Clean Output Before Build" name="AndroidCleanOutputBeforeBuild" class="prime-build-toggle prime-styled-checkmark" />
                 <ui:VisualElement style="flex-direction: row; margin-top: 5px; margin-right: 10px; margin-left: 10px; justify-content: flex-end;">
                     <ui:Button text="Open Builds Folder" display-tooltip-when-elided="true" name="AndroidOpenBuildsFolder" style="margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 5px;" />
                 </ui:VisualElement>
@@ -56,6 +56,10 @@
                 <ui:VisualElement style="flex-direction: row; margin-top: 5px; margin-right: 10px; margin-left: 10px; justify-content: flex-end;">
                     <ui:Button text="Reset File Name" display-tooltip-when-elided="true" name="AndroidResetFileName" style="margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 5px;" />
                 </ui:VisualElement>
+                <ui:VisualElement name="separator" style="height: 1px; background-color: rgb(35, 35, 35); margin-top: 10px; margin-right: 0; margin-bottom: 10px;" />
+            </ui:VisualElement>
+            <ui:VisualElement name="BuildSettingsExtensionsGroup">
+                <ui:VisualElement name="BuildSettingsExtensionsContent" />
                 <ui:VisualElement name="separator" style="height: 1px; background-color: rgb(35, 35, 35); margin-top: 10px; margin-right: 0; margin-bottom: 10px;" />
             </ui:VisualElement>
             <ui:VisualElement name="ConfigurationGroup">
@@ -74,3 +78,4 @@
         </ui:VisualElement>
     </ui:ScrollView>
 </ui:UXML>
+

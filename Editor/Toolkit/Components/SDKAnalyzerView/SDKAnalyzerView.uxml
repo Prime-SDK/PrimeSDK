@@ -2,8 +2,8 @@
     <Style src="SDKAnalyzerView.uss" />
     <ui:ScrollView vertical-scroller-visibility="AlwaysVisible" class="sdk-analyzer-scroll">
         <ui:VisualElement name="Content" class="sdk-analyzer-content">
-            <ui:VisualElement name="Header" class="sdk-analyzer-header">
-                <ui:Label text="SDK Analyzer" class="sdk-analyzer-title" />
+            <ui:VisualElement name="Header" class="prime-view-header">
+                <ui:Label text="SDK Analyzer" class="prime-view-title" />
                 <ui:Label text="Scan Assets for SDKs and native plugins that are usually unnecessary for WebGL builds." class="sdk-analyzer-description" />
                 <ui:VisualElement class="sdk-analyzer-actions">
                     <ui:Button text="Scan" name="Scan" />

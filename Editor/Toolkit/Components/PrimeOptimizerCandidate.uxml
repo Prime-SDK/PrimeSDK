@@ -1,0 +1,8 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="True">
+    <ui:VisualElement class="prime-candidate">
+        <ui:Toggle name="Selected" class="prime-candidate-toggle" />
+        <ui:Label name="Size" class="prime-candidate-size" />
+        <ui:Label name="Category" class="prime-candidate-category" />
+        <ui:Label name="Path" class="prime-candidate-path" />
+    </ui:VisualElement>
+</ui:UXML>

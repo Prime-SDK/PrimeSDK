@@ -5,6 +5,8 @@ namespace PrimeGames.SDK.Common {
 
     public class HorizontalCard : VisualElement {
 
+        public new class UxmlFactory : UxmlFactory<HorizontalCard, UxmlTraits> { }
+
         private const string HEADER_TEXT_ELEMENT = "header-text";
         private const string DESCRIPTION_TEXT_ELEMENT = "description-text";
         private const string THUMBNAIL_ELEMENT = "thumbnail";

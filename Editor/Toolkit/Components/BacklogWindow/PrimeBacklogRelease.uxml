@@ -1,0 +1,14 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="True">
+    <ui:VisualElement class="prime-backlog-card">
+        <ui:Label name="Title" class="prime-backlog-release-title" />
+        <ui:VisualElement class="prime-backlog-languages">
+            <ui:VisualElement name="Russian" class="prime-backlog-language">
+                <ui:Label text="RU" class="prime-backlog-language-title" />
+            </ui:VisualElement>
+            <ui:VisualElement name="LanguageDivider" class="prime-backlog-divider" />
+            <ui:VisualElement name="English" class="prime-backlog-language">
+                <ui:Label text="EN" class="prime-backlog-language-title" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

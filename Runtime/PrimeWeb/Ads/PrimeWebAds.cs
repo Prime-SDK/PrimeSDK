@@ -24,7 +24,7 @@ namespace PrimeGames.SDK.PrimeWeb {
         [DllImport(Naming.InternalDll)] private static extern bool primeSDK_ads_isRewardedReady();
         [DllImport(Naming.InternalDll)] private static extern bool primeSDK_ads_isRewardedVisible();
         [DllImport(Naming.InternalDll)] private static extern bool primeSDK_ads_isRewardedAvailable();
-        [DllImport(Naming.InternalDll)] private static extern void primeSDK_ads_invokeRewarded(int senderId, int adBlockDetectionEnabled, DelegateVoid onOpen, DelegateInt onClose, DelegateVoid onAdBlockDetected);
+        [DllImport(Naming.InternalDll)] private static extern void primeSDK_ads_invokeRewarded(int senderId, int adBlockDetectionEnabled, DelegateVoid onOpen, DelegateInt onClose, DelegateVoid onAdBlockDetected, string rewardId);
 
         private readonly PrimeWebAds_Configuration configuration;
 
@@ -127,7 +127,13 @@ namespace PrimeGames.SDK.PrimeWeb {
                 ToAdsIntervalSeconds(configuration.AutoAdsIntervalSeconds),
                 configuration.AutoAdsStartDelaySeconds
             );
-            if (configuration.AutoAdsEnabled) {
+            ConfigureContinuePromptAfterAdClose(
+                configuration.ShowContinuePromptAfterInterstitial,
+                configuration.ShowContinuePromptAfterRewarded,
+                configuration.ShowContinuePromptAfterCountdown
+            );
+            ConfigureContinuePromptLanguage(() => languageInfo?.Current ?? LanguageType.English);
+            if (configuration.AutoAdsEnabled && !YouTubePlayablesBridge.IsActive) {
                 ConfigureCountdownBeforeInterstitial(
                     configuration.CountdownSeconds,
                     () => AutoAdsCountdownView.GetAdvertisementTitle(languageInfo?.Current ?? LanguageType.English),
@@ -136,7 +142,7 @@ namespace PrimeGames.SDK.PrimeWeb {
                     ToAdsIntervalSeconds(configuration.AutoAdsIntervalSeconds)
                 );
             }
-            if (configuration.AutoAdsEnabled) {
+            if (configuration.AutoAdsEnabled && !YouTubePlayablesBridge.IsActive) {
                 StartAutoCountDownAds(
                     configuration.AutoAdsStartDelaySeconds,
                     configuration.AutoAdsIntervalSeconds,
@@ -225,7 +231,7 @@ namespace PrimeGames.SDK.PrimeWeb {
                 onClose = onClose,
                 onAdBlockDetected = onAdBlockDetected
             };
-            primeSDK_ads_invokeRewarded(senderId, configuration.AdBlockDetectionEnabled ? 1 : 0, OnRewardedOpen, OnRewardedClose, OnRewardedAdBlockDetected);
+            primeSDK_ads_invokeRewarded(senderId, configuration.AdBlockDetectionEnabled ? 1 : 0, OnRewardedOpen, OnRewardedClose, OnRewardedAdBlockDetected, parameters.PlacementId ?? "");
         }
 
         protected override void InvokeRewardedImpl(RewardedParameters parameters, Action onOpen, Action<bool> onClose) {

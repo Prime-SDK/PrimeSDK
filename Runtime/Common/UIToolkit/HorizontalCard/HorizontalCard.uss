@@ -122,3 +122,10 @@
     white-space: normal;
     color: rgb(255, 126, 22);
 }
+.card-cropped-icon {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    top: 6px;
+    bottom: 6px;
+}

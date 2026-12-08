@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UIElements;
@@ -21,22 +22,36 @@ namespace PrimeGames.SDK.Editor
             public bool DependenciesLoaded;
             public Texture2D Icon;
             public string Readme;
+            public bool ActionsDisabled;
         }
 
         public class PackageSource
         {
             public string RepositoryHandle;
             public string PackagePath;
+            public BuildTarget? RequiredBuildTarget;
+            public PackageInfo FallbackInfo;
 
-            public PackageSource(string repositoryHandle, string packagePath = null)
+            public PackageSource(string repositoryHandle, string packagePath = null, BuildTarget? requiredBuildTarget = null)
             {
                 RepositoryHandle = repositoryHandle;
                 PackagePath = packagePath;
+                RequiredBuildTarget = requiredBuildTarget;
             }
         }
 
         private readonly PackageManagerInspector PackageManagerInspector;
         private readonly Dictionary<HorizontalCard, PackageCardInfo> PackageCards = new();
+        private readonly PackageSource nintendoSource = new("Prime-SDK/PrimeNintendoSDK", requiredBuildTarget: BuildTarget.Switch) {
+            FallbackInfo = new PackageInfo {
+                name = "com.primesdk.nintendo.api",
+                displayName = "PrimeNintendoSDK",
+                version = Naming.Dash,
+                description = "Nintendo Switch API package for PrimeSDK. Installation requires access to the Git repository."
+            }
+        };
+        private bool loadingNintendo;
+        private HorizontalCard selectedCard;
 
         public PackageManagerView(PackageManagerInspector packageManagerInspector)
         {
@@ -44,6 +59,11 @@ namespace PrimeGames.SDK.Editor
             VisualTreeAsset asset = VisualTreeReference.LoadVisualTree(nameof(PackageManagerView));
             asset.CloneTree(this);
             style.flexGrow = 1;
+            RegisterCallback<AttachToPanelEvent>(_ => {
+                EditorUserBuildSettings.activeBuildTargetChanged += RefreshTargetPackages;
+                RefreshTargetPackages();
+            });
+            RegisterCallback<DetachFromPanelEvent>(_ => EditorUserBuildSettings.activeBuildTargetChanged -= RefreshTargetPackages);
             _ = InitializeView();
         }
 
@@ -57,9 +77,39 @@ namespace PrimeGames.SDK.Editor
             await CreatePackageCard(new PackageSource("Prime-SDK/PrimeGamesTemplate"));
         }
 
+        private static bool IsSourceVisible(PackageSource source)
+        {
+            return !source.RequiredBuildTarget.HasValue || source.RequiredBuildTarget.Value == EditorUserBuildSettings.activeBuildTarget;
+        }
+
+        private async void RefreshTargetPackages()
+        {
+            foreach (var item in PackageCards)
+            {
+                bool visible = IsSourceVisible(item.Value.Source);
+                item.Key.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+                if (!visible && selectedCard == item.Key)
+                {
+                    item.Key.Deselect();
+                    selectedCard = null;
+                    PackageManagerInspector.ActionButtonsElement.Clear();
+                    PackageManagerInspector.DescriptionLabel.text = Naming.Dash;
+                    PackageManagerInspector.ReadmeLabel.text = Naming.Dash;
+                }
+            }
+            if (loadingNintendo || !IsSourceVisible(nintendoSource)) return;
+            foreach (var info in PackageCards.Values)
+                if (info.Source == nintendoSource) return;
+            loadingNintendo = true;
+            try { await CreatePackageCard(nintendoSource); }
+            catch (Exception exception) { Logger.CreateError(this, nameof(RefreshTargetPackages), exception); }
+            finally { loadingNintendo = false; }
+        }
+
         private async Task CreatePackageCard(PackageSource source)
         {
-            PackageInfo packageInfo = await GetPackageInfo(source);
+            if (!IsSourceVisible(source)) return;
+            PackageInfo packageInfo = source.FallbackInfo ?? await GetPackageInfo(source);
             if (packageInfo == null)
             {
                 Logger.CreateWarning(this, nameof(CreatePackageCard), "Unable to access repository", Naming.Quote(source.RepositoryHandle));
@@ -68,13 +118,11 @@ namespace PrimeGames.SDK.Editor
 
             bool isPackageInstalled = IsPackageInstalled(packageInfo.name);
             string localPackageVersion = GetLocalPackageVersion(packageInfo.name);
-            HorizontalCard card = new()
-            {
-                HeaderText = $"{packageInfo.displayName}",
-                DescriptionText = packageInfo.name,
-                LetterText = packageInfo.displayName[..1].ToUpper(),
-                HintText = isPackageInstalled ? $"Available: {packageInfo.version}\nInstalled: {localPackageVersion}" : $"Available: {packageInfo.version}\nNot installed"
-            };
+            var card = VisualTreeReference.LoadVisualTree("PrimeToolkitCard").CloneTree().Q<HorizontalCard>();
+            card.HeaderText = packageInfo.displayName;
+            card.DescriptionText = packageInfo.name;
+            card.LetterText = packageInfo.displayName[..1].ToUpper();
+            card.HintText = isPackageInstalled ? $"Available: {packageInfo.version}\nInstalled: {localPackageVersion}" : $"Available: {packageInfo.version}\nNot installed";
             PackageCardInfo cardInfo = new()
             {
                 Source = source,
@@ -82,6 +130,8 @@ namespace PrimeGames.SDK.Editor
             };
             PackageCards.Add(card, cardInfo);
             contentContainer.Add(card);
+            card.style.display = IsSourceVisible(source) ? DisplayStyle.Flex : DisplayStyle.None;
+            if (source.FallbackInfo != null) _ = RefreshPackageInfo(card, cardInfo);
 
             Task<Texture2D> packageIcon = GetPackagePng(source);
             _ = packageIcon.ContinueWith(task =>
@@ -119,8 +169,23 @@ namespace PrimeGames.SDK.Editor
             });
         }
 
+        private async Task RefreshPackageInfo(HorizontalCard card, PackageCardInfo cardInfo)
+        {
+            try {
+                PackageInfo info = await GetPackageInfo(cardInfo.Source);
+                if (info == null) return;
+                cardInfo.Info = info;
+                card.HeaderText = info.displayName;
+                RefreshCardInstallationState(card, cardInfo);
+                if (selectedCard == card && IsSourceVisible(cardInfo.Source)) SelectCard(card);
+            }
+            catch (Exception exception) { Logger.CreateError(this, nameof(RefreshPackageInfo), exception); }
+        }
+
         private void SelectCard(HorizontalCard card)
         {
+            if (!IsSourceVisible(PackageCards[card].Source)) return;
+            selectedCard = card;
             DeselectCards();
             card.Select();
 
@@ -139,47 +204,29 @@ namespace PrimeGames.SDK.Editor
             PackageManagerInspector.ReadmeLabel.text = readme;
 
             PackageCardInfo cardInfo = PackageCards[card];
-
-            Button installButton = new()
-            {
-                text = $"Install {cardInfo.Info.displayName}"
-            };
-            installButton.clicked += async () =>
-            {
-                await InstallPackageWithDependencies(card, cardInfo, false, installButton);
-            };
-
-            Button updateButton = new()
-            {
-                text = $"Update {cardInfo.Info.displayName} to {cardInfo.Info.version}"
-            };
-            updateButton.clicked += async () =>
-            {
-                await InstallPackageWithDependencies(card, cardInfo, true, updateButton);
-            };
-
-            Button removeButton = new()
-            {
-                text = $"Remove {cardInfo.Info.displayName}"
-            };
-            removeButton.clicked += async () =>
-            {
-                await RemovePackage(card, cardInfo);
-            };
-
             PackageManagerInspector.ActionButtonsElement.Clear();
-            if (IsPackageInstalled(cardInfo))
+            if (cardInfo.ActionsDisabled)
             {
-                if (GetLocalPackageVersion(cardInfo) != cardInfo.Info.version)
-                {
-                    PackageManagerInspector.ActionButtonsElement.Add(updateButton);
-                }
-                PackageManagerInspector.ActionButtonsElement.Add(removeButton);
+                return;
             }
-            else
-            {
-                PackageManagerInspector.ActionButtonsElement.Add(installButton);
-            }
+
+            var actions = VisualTreeReference.LoadVisualTree("PrimePackageActions").CloneTree();
+            PackageManagerInspector.ActionButtonsElement.Add(actions);
+            bool installed = IsPackageInstalled(cardInfo);
+            Button installButton = actions.Q<Button>("InstallButton");
+            installButton.text = $"Install {cardInfo.Info.displayName}";
+            installButton.style.display = installed ? DisplayStyle.None : DisplayStyle.Flex;
+            installButton.clicked += async () => await InstallPackageWithDependencies(card, cardInfo, false, installButton);
+
+            Button updateButton = actions.Q<Button>("UpdateButton");
+            updateButton.text = $"Update {cardInfo.Info.displayName} to {cardInfo.Info.version}";
+            updateButton.style.display = installed && GetLocalPackageVersion(cardInfo) != cardInfo.Info.version ? DisplayStyle.Flex : DisplayStyle.None;
+            updateButton.clicked += async () => await InstallPackageWithDependencies(card, cardInfo, true, updateButton);
+
+            Button removeButton = actions.Q<Button>("RemoveButton");
+            removeButton.text = $"Remove {cardInfo.Info.displayName}";
+            removeButton.style.display = installed ? DisplayStyle.Flex : DisplayStyle.None;
+            removeButton.clicked += async () => await RemovePackage(card, cardInfo);
         }
 
         private void DeselectCards()

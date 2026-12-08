@@ -33,6 +33,12 @@ namespace PrimeGames.SDK.Prototype {
                 ToAdsIntervalSeconds(configuration.AutoAdsIntervalSeconds),
                 configuration.AutoAdsStartDelaySeconds
             );
+            ConfigureContinuePromptAfterAdClose(
+                configuration.ShowContinuePromptAfterInterstitial,
+                configuration.ShowContinuePromptAfterRewarded,
+                configuration.ShowContinuePromptAfterCountdown
+            );
+            ConfigureContinuePromptLanguage(() => languageInfo?.Current ?? LanguageType.English);
             if (configuration.AutoAdsEnabled) {
                 ConfigureCountdownBeforeInterstitial(
                     configuration.CountdownSeconds,

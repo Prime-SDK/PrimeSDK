@@ -1,0 +1,8 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="True">
+    <ui:VisualElement class="prime-wrap-actions prime-optimizer-selection">
+        <ui:Button name="SelectAll" text="Select All" />
+        <ui:Button name="SelectNone" text="Select None" />
+        <ui:Button name="SelectLarge" text="Select Large (&gt;100KB)" />
+        <ui:Button name="ApplyCategory" />
+    </ui:VisualElement>
+</ui:UXML>

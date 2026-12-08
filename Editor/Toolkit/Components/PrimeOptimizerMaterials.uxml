@@ -1,0 +1,10 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="True">
+    <ui:VisualElement class="prime-optimizer-panel prime-optimizer-settings">
+        <ui:Toggle name="OptimizeMaterials" label="Enable material optimization" class="prime-optimizer-setting" />
+        <ui:Toggle name="MaterialEnableGPUInstancing" label="Enable GPU Instancing" class="prime-optimizer-setting" />
+        <ui:Toggle name="MaterialOverrideGPUInstancing" label="Override GPU Instancing" class="prime-optimizer-setting" />
+        <ui:Toggle name="MaterialChangeShaders" label="Change Shaders" class="prime-optimizer-setting" />
+        <ui:TextField name="MaterialOldShader" label="Old Shader" class="prime-optimizer-setting" />
+        <ui:TextField name="MaterialNewShader" label="New Shader" class="prime-optimizer-setting" />
+    </ui:VisualElement>
+</ui:UXML>

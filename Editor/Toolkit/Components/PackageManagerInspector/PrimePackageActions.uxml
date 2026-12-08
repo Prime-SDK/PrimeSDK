@@ -1,0 +1,5 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="True">
+    <ui:Button name="InstallButton" />
+    <ui:Button name="UpdateButton" />
+    <ui:Button name="RemoveButton" />
+</ui:UXML>
