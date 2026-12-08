@@ -1,0 +1,23 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="True">
+    <Style src="PrimeBacklogLayout.uss" />
+    <ui:VisualElement class="prime-backlog">
+        <ui:VisualElement class="prime-backlog-header">
+            <ui:Label text="PrimeSDK Backlog" class="prime-backlog-title" />
+            <ui:Label text="Release notes are shown in RU and EN. Use this window to review SDK changes before updating." class="prime-backlog-description" />
+            <ui:VisualElement class="prime-backlog-actions">
+                <ui:Label name="Installed" class="prime-backlog-version" />
+                <ui:Label name="Available" class="prime-backlog-version" />
+                <ui:Button name="Documentation" text="Documentation" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:ScrollView name="ReleaseNotes" class="prime-backlog-notes">
+            <ui:Label name="Empty" text="No backlog entries found." class="prime-backlog-description" />
+        </ui:ScrollView>
+        <ui:VisualElement class="prime-backlog-footer">
+            <ui:Label name="Status" text="Checking for updates..." class="prime-backlog-description prime-backlog-status" />
+            <ui:Button name="Copy" text="Copy text" />
+            <ui:Button name="Update" text="Обновить" />
+            <ui:Button name="Close" text="Close" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

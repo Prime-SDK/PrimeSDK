@@ -1,0 +1,9 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:prime="PrimeGames.SDK.Common" editor-extension-mode="True">
+    <prime:BoolField name="EnableBanners" />
+    <ui:VisualElement name="BannerOptions">
+        <ui:DropdownField name="BannerMode" label="Banner Mode" />
+        <ui:DropdownField name="BannerPosition" label="Banner Position" />
+        <ui:DropdownField name="BannerSize" label="Banner Size" />
+        <ui:IntegerField name="RefreshInterval" label="Banner Refresh Interval (s)" />
+    </ui:VisualElement>
+</ui:UXML>

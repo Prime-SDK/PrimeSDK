@@ -1,0 +1,13 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="True">
+    <ui:ScrollView class="prime-settings-scroll">
+        <ui:VisualElement class="prime-view-content">
+            <ui:VisualElement class="prime-view-header">
+                <ui:Label text="SDK Settings" class="prime-view-title" />
+            </ui:VisualElement>
+            <ui:VisualElement class="prime-settings-controls">
+                <ui:Toggle name="AdaptiveLayout" text="Adaptive Layout" />
+                <ui:Button name="ResetLayout" text="Reset Layout" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:ScrollView>
+</ui:UXML>

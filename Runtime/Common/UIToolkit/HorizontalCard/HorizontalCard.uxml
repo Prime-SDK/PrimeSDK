@@ -4,6 +4,7 @@
     <ui:VisualElement name="item-container" focusable="true" class="item-container">
         <ui:VisualElement name="thumbnail" class="thumbnail">
             <ui:Label text="X" display-tooltip-when-elided="true" name="letter" class="letter" />
+            <ui:Image name="CroppedIcon" picking-mode="Ignore" class="card-cropped-icon" style="display: none;" />
         </ui:VisualElement>
         <ui:VisualElement class="card-text-container">
             <ui:Label text="Name" display-tooltip-when-elided="true" name="header-text" class="card-header-text" />

@@ -16,8 +16,6 @@ namespace PrimeGames.SDK.Editor {
 
     internal partial class BuildAutomationView : VisualElement {
 
-        private static readonly Color CheckmarkVisible = Color.white;
-        private static readonly Color CheckmarkInvisible = new(1f, 1f, 1f, 0f);
 
         private readonly bool showBuildActions;
 
@@ -160,18 +158,20 @@ namespace PrimeGames.SDK.Editor {
             set => PackageTools.SetPrefsBool(nameof(CurrentAndroidCleanOutputBeforeBuild), value);
         }
 
+        private VisualElement BuildSettingsExtensionsGroup => this.Q<VisualElement>("BuildSettingsExtensionsGroup");
+        private VisualElement BuildSettingsExtensionsContent => this.Q<VisualElement>("BuildSettingsExtensionsContent");
         private VisualElement ConfigurationGroup => this.Q<VisualElement>("ConfigurationGroup");
         private DropdownField BuildConfiguration => this.Q<DropdownField>("BuildConfiguration");
 
-        private ConfigurationType BuildConfigurationType {
+        private string BuildConfigurationName {
             get {
                 PreferencesEditor preferencesEditor = PreferencesEditor.CreateEditor();
                 string configurationName = preferencesEditor.GetBuildConfigurationName();
-                return configurationName.ToEnumOrDefault<ConfigurationType>(ConfigurationType.FallbackConfiguration);
+                return IsVisibleConfigurationName(configurationName) ? configurationName : ConfigurationType.FallbackConfiguration.ToString();
             }
             set {
                 PreferencesEditor preferencesEditor = PreferencesEditor.CreateEditor();
-                preferencesEditor.SetBuildConfigurationName(value.ToString());
+                preferencesEditor.SetBuildConfigurationName(value);
             }
         }
 
@@ -230,13 +230,11 @@ namespace PrimeGames.SDK.Editor {
             NameFilesAsHashes.RegisterValueChangedCallback(evt => {
                 if (evt.newValue == evt.previousValue) return;
                 PlayerSettings.WebGL.nameFilesAsHashes = evt.newValue;
-                SyncToggleVisual(NameFilesAsHashes);
                 SavePlayerSettings();
             });
             DataCaching.RegisterValueChangedCallback(evt => {
                 if (evt.newValue == evt.previousValue) return;
                 PlayerSettings.WebGL.dataCaching = evt.newValue;
-                SyncToggleVisual(DataCaching);
                 SavePlayerSettings();
             });
             Array debugSymbolsChoices = Enum.GetValues(typeof(WebGLDebugSymbolMode));
@@ -251,7 +249,6 @@ namespace PrimeGames.SDK.Editor {
             DecompressionFallback.RegisterValueChangedCallback(evt => {
                 if (evt.newValue == evt.previousValue) return;
                 PlayerSettings.WebGL.decompressionFallback = evt.newValue;
-                SyncToggleVisual(DecompressionFallback);
                 SavePlayerSettings();
             });
 
@@ -305,19 +302,16 @@ namespace PrimeGames.SDK.Editor {
             AndroidDevelopmentBuild.RegisterValueChangedCallback(evt => {
                 if (evt.newValue == evt.previousValue) return;
                 CurrentAndroidDevelopmentBuild = evt.newValue;
-                SyncToggleVisual(AndroidDevelopmentBuild);
             });
             AndroidScriptDebugging.value = CurrentAndroidScriptDebugging;
             AndroidScriptDebugging.RegisterValueChangedCallback(evt => {
                 if (evt.newValue == evt.previousValue) return;
                 CurrentAndroidScriptDebugging = evt.newValue;
-                SyncToggleVisual(AndroidScriptDebugging);
             });
             AndroidCleanOutputBeforeBuild.value = CurrentAndroidCleanOutputBeforeBuild;
             AndroidCleanOutputBeforeBuild.RegisterValueChangedCallback(evt => {
                 if (evt.newValue == evt.previousValue) return;
                 CurrentAndroidCleanOutputBeforeBuild = evt.newValue;
-                SyncToggleVisual(AndroidCleanOutputBeforeBuild);
             });
             AndroidBuildsFolderPath.value = CurrentAndroidBuildsFolderPath;
             AndroidBuildsFolderPath.RegisterValueChangedCallback(evt => {
@@ -353,16 +347,18 @@ namespace PrimeGames.SDK.Editor {
             };
 
             // Configuration
-            Array configurationChoices = Enum.GetValues(typeof(ConfigurationType));
-            BuildConfiguration.choices = configurationChoices.Cast<ConfigurationType>().Select(v => v.ToString()).ToList();
+            RefreshBuildConfigurationChoices();
             ToolkitWindow.OnConfigurationChanged += () => {
-                BuildConfiguration.value = BuildConfigurationType.ToString();
+                YouTubePlayablesBuildSettings.Apply();
+                RefreshBuildConfigurationChoices();
+                BuildConfiguration.SetValueWithoutNotify(BuildConfigurationName);
+                UpdateValues();
             };
-            BuildConfiguration.value = BuildConfigurationType.ToString();
+            BuildConfiguration.SetValueWithoutNotify(BuildConfigurationName);
             BuildConfiguration.RegisterValueChangedCallback(evt => {
                 if (evt.newValue == evt.previousValue) return;
-                if (Enum.TryParse<ConfigurationType>(evt.newValue, out ConfigurationType result)) {
-                    BuildConfigurationType = result;
+                if (IsVisibleConfigurationName(evt.newValue)) {
+                    BuildConfigurationName = evt.newValue;
                     ToolkitWindow.OnConfigurationChanged?.Invoke();
                     RefreshPipelineVisibility();
                 }
@@ -402,9 +398,39 @@ namespace PrimeGames.SDK.Editor {
             };
 
             UpdateValues();
-            SyncWebGLToggleVisuals();
-            SyncAndroidToggleVisuals();
             RefreshPipelineVisibility();
+        }
+
+        private void RefreshBuildConfigurationChoices() {
+            List<string> configurationNames = GetVisibleConfigurations().Select(type => type.Name).OrderBy(name => name).ToList();
+            BuildConfiguration.choices = configurationNames;
+            if (configurationNames.Contains(BuildConfigurationName)) {
+                return;
+            }
+
+            string fallbackConfigurationName = ConfigurationType.FallbackConfiguration.ToString();
+            BuildConfigurationName = configurationNames.Contains(fallbackConfigurationName)
+                ? fallbackConfigurationName
+                : configurationNames.FirstOrDefault();
+        }
+
+        private static bool IsVisibleConfigurationName(string configurationName) {
+            return GetVisibleConfigurations().Any(type => type.Name == configurationName);
+        }
+
+        private static IEnumerable<Type> GetVisibleConfigurations() {
+            return ExternalMapping.Configurations.Values.Where(ToolkitExtensions.ShouldShowConfiguration);
+        }
+
+        private void RefreshBuildSettingsExtensions() {
+            BuildSettingsExtensionsContent.Clear();
+            foreach (IToolkitBuildSettingsExtension extension in ToolkitExtensions.AvailableBuildSettingsExtensions) {
+                if (extension.CreateBuildSettingsView() is VisualElement settingsView) {
+                    BuildSettingsExtensionsContent.Add(settingsView);
+                }
+            }
+
+            BuildSettingsExtensionsGroup.style.display = BuildSettingsExtensionsContent.childCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private void RefreshPipelineVisibility() {
@@ -416,6 +442,7 @@ namespace PrimeGames.SDK.Editor {
             WebGLSettingsGroup.style.display = isWebGL ? DisplayStyle.Flex : DisplayStyle.None;
             WebGLOutputGroup.style.display = isWebGL ? DisplayStyle.Flex : DisplayStyle.None;
             AndroidOutputGroup.style.display = isAndroid ? DisplayStyle.Flex : DisplayStyle.None;
+            RefreshBuildSettingsExtensions();
             ConfigurationGroup.style.display = DisplayStyle.Flex;
             WebGLActionsGroup.style.display = showBuildActions && isWebGL ? DisplayStyle.Flex : DisplayStyle.None;
         }
@@ -498,6 +525,7 @@ namespace PrimeGames.SDK.Editor {
             }
         }
 
+
         public void BuildFolder() {
             string buildFilePath = GetBuildFilePath();
             EditorUserBuildSettings.SetBuildLocation(BuildTarget.WebGL, buildFilePath);
@@ -561,27 +589,6 @@ namespace PrimeGames.SDK.Editor {
             AssetDatabase.SaveAssets();
         }
 
-        private void SyncWebGLToggleVisuals() {
-            SyncToggleVisual(NameFilesAsHashes);
-            SyncToggleVisual(DataCaching);
-            SyncToggleVisual(DecompressionFallback);
-        }
-
-        private void SyncAndroidToggleVisuals() {
-            SyncToggleVisual(AndroidDevelopmentBuild);
-            SyncToggleVisual(AndroidScriptDebugging);
-            SyncToggleVisual(AndroidCleanOutputBeforeBuild);
-        }
-
-        private static void SyncToggleVisual(Toggle toggle) {
-            VisualElement checkmark = toggle.Q<VisualElement>("unity-checkmark");
-            if (checkmark == null) {
-                return;
-            }
-
-            checkmark.style.unityBackgroundImageTintColor = toggle.value ? CheckmarkVisible : CheckmarkInvisible;
-        }
-
         private static string CompressFolder(string folderPath, bool deleteFolder) {
             string zipPath = folderPath + ".zip";
             if (File.Exists(zipPath)) {
@@ -624,3 +631,4 @@ namespace PrimeGames.SDK.Editor {
     }
 
 }
+

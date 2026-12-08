@@ -1,0 +1,27 @@
+(function () {
+    var script = document.currentScript;
+    var sdk = typeof ytgame !== 'undefined' ? ytgame : null;
+    function isYouTube(url) {
+        try {
+            var parsed = new URL(url);
+            var hostname = parsed.hostname.toLowerCase();
+            return hostname === 'youtube.com' || hostname.endsWith('.youtube.com') ||
+                hostname === 'youtube-nocookie.com' || hostname.endsWith('.youtube-nocookie.com') ||
+                hostname === 'developers.google.com' && (parsed.pathname === '/' || parsed.pathname.indexOf('/youtube/gaming/playables') === 0);
+        } catch (error) { return false; }
+    }
+    var addresses = [window.location.href, document.referrer];
+    try { addresses = addresses.concat(Array.from(window.location.ancestorOrigins || [])); } catch (error) { }
+    try { if (window.parent !== window) addresses.push(window.parent.location.href); } catch (error) { }
+    var forced = script && script.getAttribute('data-force-youtube') === 'true';
+    var expected = forced || !!(sdk && sdk.IN_PLAYABLES_ENV) || addresses.some(isYouTube);
+    if (!expected) return;
+    window.__primeYouTubeExpected = true;
+    var nonce = script && script.nonce ? script.nonce : '';
+    var bootstrap = 'prime-youtube-bootstrap.js';
+    function escaped(value) { return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+    var attributes = nonce ? ' nonce="' + escaped(nonce) + '"' : '';
+    if (script) script.remove();
+    if (!sdk) document.write('<script src="https://www.youtube.com/game_api/v1"' + attributes + '><\/script>');
+    document.write('<script src="' + escaped(bootstrap) + '"' + attributes + '><\/script>');
+})();

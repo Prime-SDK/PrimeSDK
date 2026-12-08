@@ -16,6 +16,7 @@ namespace PrimeGames.SDK.PrimeWeb {
         [MonoPInvokeCallback(typeof(DelegateVoid))]
         private static void OnCreateInstance(int senderId) {
             try {
+                PrimeWebAudioSync.Initialize();
                 OnInstanceCallbacks.PopInvokeAll();
             }
             catch (Exception exception) {
@@ -33,7 +34,9 @@ namespace PrimeGames.SDK.PrimeWeb {
             }
 
             OnInstanceCallbacks.Push(SetInitialized);
+            YouTubePlayablesBridge.Initialize();
             PlatformSettings platformSettings = new(preferencesReader);
+            platformSettings.msn.gameName = Application.productName;
             string platformSettingsJson = JsonUtility.ToJson(platformSettings);
             if (string.IsNullOrEmpty(platformSettingsJson)) {
                 platformSettingsJson = Naming.EmptyJson;
@@ -41,7 +44,6 @@ namespace PrimeGames.SDK.PrimeWeb {
             Logger.CreateText(this, platformSettingsJson);
             createPrimeSDK(platformSettingsJson, OnCreateInstance);
         }
-
     }
 
 }

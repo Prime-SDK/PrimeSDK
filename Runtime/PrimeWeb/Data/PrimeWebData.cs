@@ -22,9 +22,10 @@ namespace PrimeGames.SDK.PrimeWeb {
         [DllImport(Naming.InternalDll)] private static extern bool primeSDK_data_hasKey(string key);
         [DllImport(Naming.InternalDll)] private static extern void primeSDK_data_deleteKey(string key);
         [DllImport(Naming.InternalDll)] private static extern void primeSDK_data_deleteAll();
+        [DllImport(Naming.InternalDll)] private static extern bool primeSDK_data_isAvailable();
 
         public bool IsDataInitialized { get; } = true;
-        public bool IsDataAvailable { get; } = true;
+        public bool IsDataAvailable => Application.isEditor || primeSDK_data_isAvailable();
 
         public void WaitForData(Action onInitialized) {
             onInitialized?.Invoke();

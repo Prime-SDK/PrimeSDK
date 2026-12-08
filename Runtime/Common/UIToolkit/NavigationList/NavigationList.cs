@@ -7,6 +7,8 @@ namespace PrimeGames.SDK.Common {
 
     public class NavigationList : VisualElement {
 
+        public new class UxmlFactory : UxmlFactory<NavigationList, UxmlTraits> { }
+
         private const string ITEM_SELECTED_ACTIVE = "item-selected-active";
         private const string ITEM_SELECTED_INACTIVE = "item-selected-inactive";
         private const string ITEM_ICON_ELEMENT = "item-icon";
@@ -32,8 +34,17 @@ namespace PrimeGames.SDK.Common {
         }
 
         public void RegisterItem(string name, Texture2D icon, float paddingLeft, Action<ClickEvent> onItemClick) {
+            RegisterItemCore(name, icon, paddingLeft, onItemClick);
+        }
+
+        public void RegisterItem(string name, Texture2D icon, Action<ClickEvent> onItemClick) {
+            RegisterItemCore(name, icon, null, onItemClick);
+        }
+
+        private void RegisterItemCore(string name, Texture2D icon, float? paddingLeft, Action<ClickEvent> onItemClick) {
             VisualElement itemElement = navigationItemTree.CloneTree();
             itemElement.name = name;
+            itemElement.AddToClassList("navigation-list-item");
             // Item element text.
             Label itemLabel = itemElement.Q<Label>();
             itemLabel.text = name.InsertSpacing();
@@ -45,8 +56,9 @@ namespace PrimeGames.SDK.Common {
             else {
                 imageElement.style.display = DisplayStyle.None;
             }
-            // Item element padding.
-            itemElement.style.paddingLeft = paddingLeft;
+            if (paddingLeft.HasValue) {
+                itemElement.style.paddingLeft = paddingLeft.Value;
+            }
             // Register item click event.
             itemClickEvents.Add(name, onItemClick);
             itemElement.RegisterCallback<ClickEvent>(OnItemClick);

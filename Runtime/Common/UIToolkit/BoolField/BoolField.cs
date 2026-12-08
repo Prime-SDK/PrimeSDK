@@ -1,13 +1,11 @@
 using System;
-using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace PrimeGames.SDK.Common {
 
     public class BoolField : VisualElement {
 
-        private static readonly Color CheckmarkVisibleColor = Color.white;
-        private static readonly Color CheckmarkInvisibleColor = new(0, 0, 0, 0);
+        public new class UxmlFactory : UxmlFactory<BoolField, UxmlTraits> { }
 
         public BoolField() {
             VisualTreeAsset rootAsset = VisualTreeReference.LoadVisualTree(nameof(BoolField));
@@ -21,21 +19,13 @@ namespace PrimeGames.SDK.Common {
         }
 
         public bool Value {
-            get => this.Q<Toggle>().value;
-            set {
-                Toggle.value = value;
-                RefreshCheckmark(value);
-            }
+            get => Toggle.value;
+            set => Toggle.value = value;
         }
 
         public event Action OnToggleClick;
 
         private Toggle Toggle => this.Q<Toggle>();
-
-        private void RefreshCheckmark(bool value) {
-            Color color = value ? CheckmarkVisibleColor : CheckmarkInvisibleColor;
-            Toggle.Q<VisualElement>(Naming.USS.UnityCheckmark).style.unityBackgroundImageTintColor = color;
-        }
 
     }
 

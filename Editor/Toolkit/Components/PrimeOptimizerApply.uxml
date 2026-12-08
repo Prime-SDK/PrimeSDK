@@ -1,0 +1,7 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="True">
+    <ui:VisualElement name="CandidateHeader" />
+    <ui:Label text="Review selected assets before applying importer changes. Source texture resizing is optional and only affects selected PNG/JPG files." class="prime-optimizer-note" />
+    <ui:Button name="ApplySelected" />
+    <ui:Label text="Selected Preview" class="prime-optimizer-section-title" />
+    <ui:VisualElement name="Candidates" />
+</ui:UXML>

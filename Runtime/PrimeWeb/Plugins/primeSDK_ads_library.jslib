@@ -61,7 +61,7 @@ const primeSDK_ads_library = {
         return Module.primeSDK.ads.isRewardedAvailable;
     },
 
-    primeSDK_ads_invokeRewarded: function (senderId, adBlockDetectionEnabled, onOpenPtr, onClosePtr, onAdBlockDetectedPtr) {
+    primeSDK_ads_invokeRewarded: function (senderId, adBlockDetectionEnabled, onOpenPtr, onClosePtr, onAdBlockDetectedPtr, rewardIdPtr) {
         const onOpen = () => {
             Module.invokeMonoPCallback(senderId, onOpenPtr);
         };
@@ -71,7 +71,7 @@ const primeSDK_ads_library = {
         const onAdBlockDetected = () => {
             Module.invokeMonoPCallback(senderId, onAdBlockDetectedPtr);
         };
-        Module.primeSDK.ads.invokeRewarded(onOpen, onClose, onAdBlockDetected, adBlockDetectionEnabled === 1);
+        Module.primeSDK.ads.invokeRewarded(onOpen, onClose, onAdBlockDetected, adBlockDetectionEnabled === 1, rewardIdPtr ? UTF8ToString(rewardIdPtr) : '');
     },
 
 };

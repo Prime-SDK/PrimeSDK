@@ -1,6 +1,32 @@
 {
   "Releases": [
     {
+      "Version": "5.3.9",
+      "Title": "PrimeSDK Web & Toolkit",
+      "Ru": [
+        "В PrimeSDK появилась адаптивная раскладка с перетаскиваемыми разделителями.",
+        "Отчёты Build Optimizer сохраняются в Logs/BuildReports. После сборки в отчёте указывается фактический размер экспортированного результата.",
+        "В Optimize Assets можно выбрать зависимости сцен билда или все ассеты проекта. Текстуры, аудио, модели и материалы можно обработать по отдельности. Полный список кандидатов доступен в прокручиваемом списке.",
+        "Добавлена интеграция MSN Play",
+        "Добавлена External Mapping для регистрации провайдеров и конфигураций из внешних пакетов. Сторонние расширения могут добавлять вкладки редактора, настройки сборки и обработчики",
+        "В WebGL Bootstrap добавлена опция AutoWaitInitializationSDK со сценой ожидания инициализации SDK перед стартом игры.",
+        "Добавлены настройки окна продолжения после interstitial, rewarded и рекламы по таймеру. Брендирование обычного и рекламного окна продолжения настраивается отдельно.",
+        "Добавлена интеграция YouTube Playables отдельной конфигурацией PrimeYouTubeConfiguration",
+        "Для CrazyGames добавлены статические и адаптивные баннеры с выбором позиции, размера и интервала обновления. Баннеры выключены по умолчанию. Интервал по умолчанию составляет 30 секунд."
+      ],
+      "En": [
+        "Added an adaptive layout with draggable dividers to PrimeSDK.",
+        "Build Optimizer saves reports to Logs/BuildReports. Reports generated after a build include the actual size of the exported build.",
+        "Optimize Assets can scan build scene dependencies or all project assets. Textures, audio, models, and materials can be optimized separately. The scrollable list shows all candidates.",
+        "Added MSN Play integration.",
+        "Added External Mapping to register providers and configurations from external packages. Extensions can add editor tabs, build settings, and build handlers.",
+        "Added the AutoWaitInitializationSDK option to WebGL Bootstrap, with a scene that waits for SDK initialization before the game starts.",
+        "Added continue-prompt options for interstitial, rewarded, and timer-based ads. Branding can be configured separately for the regular and post-ad prompts.",
+        "Added YouTube Playables integration through the dedicated PrimeYouTubeConfiguration.",
+        "Added static and responsive CrazyGames banners with configurable position, size, and refresh interval. Banners are disabled by default, and the default refresh interval is 30 seconds."
+      ]
+    },
+    {
       "Version": "5.2.7",
       "Title": "PrimeSDK update",
       "Ru": [

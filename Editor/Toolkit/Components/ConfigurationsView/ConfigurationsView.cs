@@ -28,87 +28,98 @@ namespace PrimeGames.SDK.Editor {
         private DropdownField BuildConfiguration => this.Q<DropdownField>("BuildConfiguration");
 
         private string SelectedConfigurationName {
-            get => PackageTools.GetPrefsString(nameof(SelectedConfigurationName), nameof(EditorConfiguration));
+            get => PackageTools.GetPrefsString(nameof(SelectedConfigurationName), "EditorConfiguration");
             set => PackageTools.SetPrefsString(nameof(SelectedConfigurationName), value);
         }
 
-        private ConfigurationType EditorConfigurationType {
+        private string EditorConfigurationName {
             get {
                 PreferencesEditor preferencesEditor = PreferencesEditor.CreateEditor();
                 string configurationName = preferencesEditor.GetEditorConfigurationName();
-                return configurationName.ToEnumOrDefault<ConfigurationType>(ConfigurationType.EditorConfiguration);
+                return IsVisibleConfigurationName(configurationName) ? configurationName : "EditorConfiguration";
             }
             set {
                 PreferencesEditor preferencesEditor = PreferencesEditor.CreateEditor();
-                preferencesEditor.SetEditorConfigurationName(value.ToString());
+                preferencesEditor.SetEditorConfigurationName(value);
             }
         }
 
-        private ConfigurationType BuildConfigurationType {
+        private string BuildConfigurationName {
             get {
                 PreferencesEditor preferencesEditor = PreferencesEditor.CreateEditor();
                 string configurationName = preferencesEditor.GetBuildConfigurationName();
-                return configurationName.ToEnumOrDefault<ConfigurationType>(ConfigurationType.FallbackConfiguration);
+                return IsVisibleConfigurationName(configurationName) ? configurationName : "FallbackConfiguration";
             }
             set {
                 PreferencesEditor preferencesEditor = PreferencesEditor.CreateEditor();
-                preferencesEditor.SetBuildConfigurationName(value.ToString());
+                preferencesEditor.SetBuildConfigurationName(value);
             }
         }
 
         private void InitializeConfigurationSettings() {
-            Array configurationChoices = Enum.GetValues(typeof(ConfigurationType));
-            List<string> configurationChoiceNames = configurationChoices.Cast<ConfigurationType>().Select(v => v.ToString()).ToList();
+            List<string> configurationChoiceNames = GetVisibleConfigurations().Select(type => type.Name).OrderBy(name => name).ToList();
             EditorConfiguration.choices = configurationChoiceNames;
-            EditorConfiguration.value = EditorConfigurationType.ToString();
+            EditorConfiguration.value = EditorConfigurationName;
             EditorConfiguration.RegisterValueChangedCallback(callback => {
                 if (callback.newValue == callback.previousValue) {
                     return;
                 }
-                if (Enum.TryParse<ConfigurationType>(callback.newValue, out ConfigurationType result)) {
-                    EditorConfigurationType = result;
+                if (IsVisibleConfigurationName(callback.newValue)) {
+                    EditorConfigurationName = callback.newValue;
                     ToolkitWindow.OnConfigurationChanged?.Invoke();
                 }
             });
             BuildConfiguration.choices = configurationChoiceNames;
-            BuildConfiguration.value = BuildConfigurationType.ToString();
+            BuildConfiguration.value = BuildConfigurationName;
             BuildConfiguration.RegisterValueChangedCallback(callback => {
                 if (callback.newValue == callback.previousValue) {
                     return;
                 }
-                if (Enum.TryParse<ConfigurationType>(callback.newValue, out ConfigurationType result)) {
-                    BuildConfigurationType = result;
+                if (IsVisibleConfigurationName(callback.newValue)) {
+                    BuildConfigurationName = callback.newValue;
                     ToolkitWindow.OnConfigurationChanged?.Invoke();
                 }
             });
             ToolkitWindow.OnConfigurationChanged += () => {
-                EditorConfiguration.value = EditorConfigurationType.ToString();
-                BuildConfiguration.value = BuildConfigurationType.ToString();
+                EditorConfiguration.value = EditorConfigurationName;
+                BuildConfiguration.value = BuildConfigurationName;
             };
         }
 
         public void InitializeConfigurations() {
-            foreach (Type configurationType in Mapping.Configurations.Values) {
-                Configuration configurationInstance = Mapping.CreateConfigurationInstance(configurationType.Name);
+            var cardTemplate = VisualTreeReference.LoadVisualTree("PrimeToolkitCard");
+            foreach (Type configurationType in GetVisibleConfigurations().OrderBy(type => type.Name)) {
+                Configuration configurationInstance = ExternalMapping.CreateConfigurationInstance(configurationType.Name);
+                if (configurationInstance == null) {
+                    continue;
+                }
+
                 string hintText = string.Empty;
                 if (configurationInstance.ReadOnly) {
                     hintText = "Read Only";
                 }
-                HorizontalCard horizontalCard = new() {
-                    name = configurationType.Name,
-                    HeaderText = configurationType.Name,
-                    DescriptionText = configurationInstance.Description,
-                    HintText = hintText
-                };
+                var horizontalCard = cardTemplate.CloneTree().Q<HorizontalCard>();
+                horizontalCard.name = configurationType.Name;
+                horizontalCard.HeaderText = configurationType.Name;
+                horizontalCard.DescriptionText = configurationInstance.Description;
+                horizontalCard.HintText = hintText;
                 Texture2D configurationIconTexture = null;
                 if (!string.IsNullOrEmpty(configurationInstance.IconName)) {
-                    configurationIconTexture = PackageFiles.FindTextureAsset(configurationInstance.IconName);
+                    configurationIconTexture = PackageFiles.FindPlatformTextureAsset(configurationInstance.IconName);
                 }
                 if (configurationIconTexture.IsNullOrDestroyed()) {
                     horizontalCard.LetterText = configurationType.Name[..1].ToUpper();
                 }
                 else {
-                    horizontalCard.Thumbnail.style.backgroundImage = new StyleBackground(configurationIconTexture);
+                    if (configurationInstance.IconName == "IconPrime") {
+                        var logo = horizontalCard.Thumbnail.Q<Image>("CroppedIcon");
+                        logo.image = configurationIconTexture;
+                        logo.scaleMode = ScaleMode.ScaleToFit;
+                        logo.uv = new Rect(96f / 512f, 8f / 512f, 361f / 512f, 372f / 512f);
+                        logo.style.display = DisplayStyle.Flex;
+                    } else {
+                        horizontalCard.Thumbnail.style.backgroundImage = new StyleBackground(configurationIconTexture);
+                    }
                     horizontalCard.LetterText = string.Empty;
                 }
                 horizontalCard.RegisterCallback<ClickEvent>(callback => {
@@ -121,13 +132,24 @@ namespace PrimeGames.SDK.Editor {
                 ContentContainer.Add(horizontalCard);
             }
             try {
-                Type lastConfigurationType = Mapping.Configurations[SelectedConfigurationName];
+                Type lastConfigurationType = GetVisibleConfigurations().First(type => type.Name == SelectedConfigurationName);
                 configurationInspector.SelectConfiguration(lastConfigurationType);
                 HorizontalCards.Where(x => x.name == SelectedConfigurationName).FirstOrDefault()?.Select();
             }
             catch {
                 // Ignore failed attempt to select last configuration
             }
+        }
+
+
+        private static bool IsVisibleConfigurationName(string configurationName) {
+            return GetVisibleConfigurations().Any(type => type.Name == configurationName);
+        }
+        private static IEnumerable<Type> GetVisibleConfigurations() {
+            return ExternalMapping.Configurations.Values.Where(ShouldShowConfiguration);
+        }
+        private static bool ShouldShowConfiguration(Type configurationType) {
+            return ToolkitExtensions.ShouldShowConfiguration(configurationType);
         }
 
         private void DeselectCards() {
@@ -139,3 +161,5 @@ namespace PrimeGames.SDK.Editor {
     }
 
 }
+
+

@@ -1,0 +1,9 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="True">
+    <ui:VisualElement class="prime-optimizer-panel prime-optimizer-settings">
+        <ui:Toggle name="OptimizeModels" label="Enable model optimization" class="prime-optimizer-setting" />
+        <ui:EnumField name="ModelMeshCompression" label="Mesh Compression" class="prime-optimizer-setting" />
+        <ui:Toggle name="ModelOverrideMeshCompression" label="Override Mesh Compression" class="prime-optimizer-setting" />
+        <ui:Toggle name="ModelDisableReadWrite" label="Disable Read/Write" class="prime-optimizer-setting" />
+        <ui:Toggle name="ModelOptimizeMesh" label="Optimize Mesh" class="prime-optimizer-setting" />
+    </ui:VisualElement>
+</ui:UXML>

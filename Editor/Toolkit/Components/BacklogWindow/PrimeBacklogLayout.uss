@@ -1,0 +1,33 @@
+.prime-backlog { flex-grow: 1; background-color: rgb(9, 10, 11); color: rgb(219, 219, 219); }
+.prime-backlog-header, .prime-backlog-footer { flex-shrink: 0; padding: 14px 20px; }
+.prime-backlog-header { border-bottom-width: 1px; border-bottom-color: rgb(255, 107, 0); }
+.prime-backlog-footer { border-top-width: 1px; border-top-color: rgba(255, 107, 0, 0.6); }
+.prime-backlog-notes { flex-grow: 1; min-height: 0; padding: 14px 18px; }
+.prime-backlog-title, .prime-backlog-release-title { -unity-font-style: bold; color: rgb(255, 125, 23); white-space: normal; }
+.prime-backlog-title { font-size: 22px; }
+.prime-backlog-release-title { font-size: 15px; margin-bottom: 10px; }
+.prime-backlog-description { white-space: normal; color: rgb(180, 180, 180); }
+.prime-backlog-status { flex-grow: 1; }
+.prime-backlog-actions { margin-top: 12px; }
+.prime-backlog-actions, .prime-backlog-footer, .prime-backlog-languages { flex-direction: row; }
+.prime-backlog-version { margin-right: 10px; padding: 4px 10px; background-color: rgb(19, 20, 21); }
+.prime-backlog-card { padding: 12px 14px; margin-bottom: 12px; border-width: 1px; border-color: rgba(255, 107, 0, 0.28); }
+.prime-backlog-language { flex-grow: 1; flex-basis: 0; min-width: 0; }
+.prime-backlog-divider {
+    display: none;
+    width: 5px;
+    flex-shrink: 0;
+    margin: 0 10px;
+    background-color: rgba(255, 107, 0, 0.2);
+}
+.prime-backlog--resizable .prime-backlog-divider { display: flex; }
+.prime-backlog-divider:hover, .prime-backlog-divider.prime-divider--dragging { background-color: rgb(255, 107, 0); }
+.prime-backlog #English { margin-left: 12px; }
+.prime-backlog--resizable #English, .prime-backlog--compact #English { margin-left: 0; }
+.prime-backlog--resizable #Russian { flex-grow: 0; }
+.prime-backlog-language-title { -unity-font-style: bold; margin-bottom: 6px; }
+.prime-backlog-change { white-space: normal; margin-bottom: 4px; }
+.prime-backlog--compact .prime-backlog-actions, .prime-backlog--compact .prime-backlog-footer { flex-wrap: wrap; }
+.prime-backlog--compact .prime-backlog-status { width: 100%; }
+.prime-backlog--compact .prime-backlog-languages { flex-direction: column; }
+.prime-backlog--compact .prime-backlog-language { flex-basis: auto; margin-bottom: 10px; }

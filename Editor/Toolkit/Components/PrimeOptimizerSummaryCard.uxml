@@ -1,0 +1,7 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="True">
+    <ui:VisualElement class="prime-optimizer-panel prime-optimizer-summary-card">
+        <ui:Label name="Title" class="prime-optimizer-card-title" />
+        <ui:Label name="Value" class="prime-optimizer-card-value" />
+        <ui:Label name="Detail" class="prime-optimizer-card-detail" />
+    </ui:VisualElement>
+</ui:UXML>

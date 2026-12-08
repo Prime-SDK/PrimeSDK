@@ -37,10 +37,10 @@ namespace PrimeGames.SDK.Common {
         }
 
         public static Enum ToEnumOrDefault(this string text, Type enumType, Enum defaultValue = default) {
-            if (string.IsNullOrEmpty(text)) {
+            if (string.IsNullOrEmpty(text) || enumType == null) {
                 return defaultValue;
             }
-            return Enum.Parse(enumType, text) as Enum;
+            return Enum.TryParse(enumType, text, out object result) ? result as Enum : defaultValue;
         }
 
         public static T ToEnumOrDefault<T>(this string text, T defaultValue = default) where T : struct, Enum {

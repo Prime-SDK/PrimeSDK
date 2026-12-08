@@ -22,6 +22,22 @@
     color: rgb(209, 209, 209);
 }
 
+.payment-warning-header {
+    flex-wrap: wrap;
+    margin-right: 0;
+}
+
+.payment-warning-header > .countdown-localizations-title {
+    flex-grow: 0;
+    margin-right: 6px;
+}
+
+.payment-warning-header > Button {
+    flex-shrink: 0;
+    margin-left: 2px;
+    margin-right: 2px;
+}
+
 .countdown-localizations-toggle-button {
     width: 48px;
     height: 22px;
@@ -71,6 +87,26 @@
     height: 22px;
     margin-left: 4px;
 }
+
+.countdown-localizations-row--multiline {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.countdown-localizations-row--multiline .countdown-localizations-language { align-self: flex-start; }
+.countdown-localizations-row--multiline .countdown-localizations-message {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    min-height: 80px;
+    margin-left: 0;
+}
+
+.countdown-localizations-row--multiline .unity-text-field__input { white-space: normal; }
+.prime-narrow-inspector .countdown-localizations-header { flex-wrap: wrap; }
+.prime-narrow-inspector .countdown-localizations-title { white-space: normal; }
+.prime-narrow-inspector .countdown-localizations-row { flex-wrap: wrap; }
+.prime-narrow-inspector .countdown-localizations-message { min-width: 0; flex-shrink: 1; }
 
 .legacy-version-section {
     margin-top: 8px;

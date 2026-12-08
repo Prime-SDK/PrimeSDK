@@ -22,6 +22,9 @@ namespace PrimeGames.SDK.PrimeWeb {
         [field: SerializeField] public bool AdBlockDetectionEnabled { get; private set; } = true;
         [field: SerializeField] public bool AutoAdsEnabled { get; private set; } = false;
         [field: SerializeField] public bool PauseDuringCountdown { get; private set; } = true;
+        [field: SerializeField] public bool ShowContinuePromptAfterInterstitial { get; private set; } = false;
+        [field: SerializeField] public bool ShowContinuePromptAfterRewarded { get; private set; } = false;
+        [field: SerializeField] public bool ShowContinuePromptAfterCountdown { get; private set; } = false;
         [field: SerializeField] public float AutoAdsIntervalSeconds { get; private set; } = 120.0f;
         [field: SerializeField] public float AutoAdsStartDelaySeconds { get; private set; } = 120.0f;
         [field: SerializeField] public int CountdownSeconds { get; private set; } = 2;
@@ -84,6 +87,21 @@ namespace PrimeGames.SDK.PrimeWeb {
                     "Pause During Countdown",
                     getter: () => PauseDuringCountdown,
                     setter: (value) => { PauseDuringCountdown = value; }
+                ),
+                new(
+                    "Show Continue Prompt After Interstitial",
+                    getter: () => ShowContinuePromptAfterInterstitial,
+                    setter: (value) => { ShowContinuePromptAfterInterstitial = value; }
+                ),
+                new(
+                    "Show Continue Prompt After Rewarded",
+                    getter: () => ShowContinuePromptAfterRewarded,
+                    setter: (value) => { ShowContinuePromptAfterRewarded = value; }
+                ),
+                new(
+                    "Show Continue Prompt After Countdown",
+                    getter: () => ShowContinuePromptAfterCountdown,
+                    setter: (value) => { ShowContinuePromptAfterCountdown = value; }
                 )
             };
         }

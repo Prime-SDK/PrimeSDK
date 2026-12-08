@@ -14,6 +14,7 @@ namespace PrimeGames.SDK.Common {
 
         private static PauseOverlayBehaviour instance;
         private static Action continueAction = EmptyAction;
+        private static bool brandingVisible = true;
 
         public static void SetContinueAction(Action action) {
             continueAction = action ?? EmptyAction;
@@ -24,6 +25,13 @@ namespace PrimeGames.SDK.Common {
 
         public static void SetVisible(bool value) {
             GetInstance().SetVisible(value);
+        }
+
+        public static void SetBrandingVisible(bool value) {
+            brandingVisible = value;
+            if (instance != null) {
+                instance.SetBrandingVisible(value);
+            }
         }
 
         public static void ShowContinuePrompt(Action onContinue = null) {
@@ -48,6 +56,7 @@ namespace PrimeGames.SDK.Common {
             UnityEngine.Object.DontDestroyOnLoad(gameObject);
             instance = gameObject.AddComponent<PauseOverlayBehaviour>();
             instance.SetContinueAction(continueAction);
+            instance.SetBrandingVisible(brandingVisible);
             return instance;
         }
 
@@ -59,6 +68,7 @@ namespace PrimeGames.SDK.Common {
             private Action promptContinueAction = EmptyAction;
             private bool visible;
             private bool manualPrompt;
+            private bool brandingVisible = true;
             private bool cursorStateSaved;
             private bool previousCursorVisible;
             private CursorLockMode previousCursorLockMode;
@@ -75,6 +85,13 @@ namespace PrimeGames.SDK.Common {
 
             public void SetContinueAction(Action action) {
                 continueAction = action ?? EmptyAction;
+            }
+
+            public void SetBrandingVisible(bool value) {
+                brandingVisible = value;
+                if (watermarkImage != null) {
+                    watermarkImage.style.display = brandingVisible ? DisplayStyle.Flex : DisplayStyle.None;
+                }
             }
 
             public void ShowContinuePrompt(Action onContinue) {
@@ -206,6 +223,7 @@ namespace PrimeGames.SDK.Common {
 
                 watermarkImage.style.width = watermarkWidth;
                 watermarkImage.style.height = watermarkHeight;
+                watermarkImage.style.display = brandingVisible ? DisplayStyle.Flex : DisplayStyle.None;
             }
 
             private float GetPanelSize(float value, float fallback) {

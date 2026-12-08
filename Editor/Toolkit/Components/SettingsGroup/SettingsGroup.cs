@@ -5,6 +5,8 @@ namespace PrimeGames.SDK.Editor {
 
     public class SettingsGroup : VisualElement {
 
+        public new class UxmlFactory : UxmlFactory<SettingsGroup, UxmlTraits> { }
+
         public SettingsGroup() {
             VisualTreeAsset settingsFoldoutTree = VisualTreeReference.LoadVisualTree(nameof(SettingsGroup));
             settingsFoldoutTree.CloneTree(this);

@@ -5,6 +5,31 @@ namespace PrimeGames.SDK.Common {
     [Wrapper]
     public abstract partial class CommonAudio : IAudio, IEventListener<PauseChangeEvent> {
 
+        public static event Action<float, bool> UserAudioStateChanged;
+        public static float UserVolume { get; private set; } = 1f;
+        public static bool UserPause { get; private set; }
+        private static bool platformMuted;
+        private static event Action PlatformMuteChanged;
+        public static void SetPlatformMuted(bool muted) {
+            if (platformMuted == muted) return;
+            platformMuted = muted;
+            PlatformMuteChanged?.Invoke();
+        }
+        [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetPlatformMute() { platformMuted = false; PlatformMuteChanged = null; }
+        private void ApplyPlatformMute() {
+            try {
+                SetVolumeImpl(isPaused || platformMuted ? PausedVolume : bufferVolume);
+                SetPauseImpl(isPaused || platformMuted || bufferPause);
+            }
+            catch (Exception error) { Logger.CreateError(this, nameof(ApplyPlatformMute), error); }
+        }
+        private void NotifyUserState() {
+            UserVolume = bufferVolume;
+            UserPause = bufferPause;
+            UserAudioStateChanged?.Invoke(bufferVolume, bufferPause);
+        }
+
         protected readonly IEventAggregator eventAggregator;
 
         private bool isPaused = false;
@@ -17,6 +42,9 @@ namespace PrimeGames.SDK.Common {
             try {
                 bufferVolume = GetVolumeImpl();
                 bufferPause = GetPauseImpl();
+                NotifyUserState();
+                PlatformMuteChanged += ApplyPlatformMute;
+                if (platformMuted) ApplyPlatformMute();
             }
             catch (Exception exception) {
                 Logger.CreateError(this, exception);
@@ -39,7 +67,8 @@ namespace PrimeGames.SDK.Common {
             set {
                 bufferVolume = value;
                 try {
-                    SetVolumeImpl(isPaused ? PausedVolume : bufferVolume);
+                    SetVolumeImpl(isPaused || platformMuted ? PausedVolume : bufferVolume);
+                    NotifyUserState();
                 }
                 catch (Exception exception) {
                     Logger.CreateError(this, nameof(Volume), exception);
@@ -54,7 +83,8 @@ namespace PrimeGames.SDK.Common {
             set {
                 bufferPause = value;
                 try {
-                    SetPauseImpl(isPaused || bufferPause);
+                    SetPauseImpl(isPaused || platformMuted || bufferPause);
+                    NotifyUserState();
                 }
                 catch (Exception exception) {
                     Logger.CreateError(this, nameof(Pause), exception);
@@ -66,8 +96,8 @@ namespace PrimeGames.SDK.Common {
             if (HandlePauseEvents) {
                 isPaused = eventData.IsPaused;
                 try {
-                    SetVolumeImpl(isPaused ? PausedVolume : bufferVolume);
-                    SetPauseImpl(isPaused || bufferPause);
+                    SetVolumeImpl(isPaused || platformMuted ? PausedVolume : bufferVolume);
+                    SetPauseImpl(isPaused || platformMuted || bufferPause);
                 }
                 catch (Exception exception) {
                     Logger.CreateError(this, nameof(OnEvent), exception);

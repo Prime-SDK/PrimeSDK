@@ -15,6 +15,7 @@ namespace PrimeGames.SDK.PrimeWeb
         [SerializeField] public Y8New_PropertyGroup y8New;
         [SerializeField] public YandexGames_PropertyGroup yandexGames;
         [SerializeField] public MSN_PropertyGroup msn;
+        [SerializeField] public YouTubePlayables_PropertyGroup youtubePlayables;
         [SerializeField] public Xiaomi_PropertyGroup xiaomi;
         [SerializeField] public GameDistribution_PropertyGroup gameDistribution;
         [SerializeField] public LaggedNew_PropertyGroup laggedNew;
@@ -34,6 +35,7 @@ namespace PrimeGames.SDK.PrimeWeb
             y8New = new Y8New_PropertyGroup();
             yandexGames = new YandexGames_PropertyGroup();
             msn = new MSN_PropertyGroup();
+            youtubePlayables = new YouTubePlayables_PropertyGroup();
             xiaomi = new Xiaomi_PropertyGroup();
             gameDistribution = new GameDistribution_PropertyGroup();
             laggedNew = new LaggedNew_PropertyGroup();
@@ -48,13 +50,15 @@ namespace PrimeGames.SDK.PrimeWeb
 
         public PlatformSettings(PreferencesReader preferencesReader)
         {
-            string configurationName = nameof(PrimeWebConfiguration);
+            string configurationName = preferencesReader.GetBuildConfigurationName() == nameof(PrimeYouTubeConfiguration)
+                ? nameof(PrimeYouTubeConfiguration) : nameof(PrimeWebConfiguration);
             framework = preferencesReader.GetPropertyGroup<Framework_PropertyGroup>(configurationName);
             logger = preferencesReader.GetPropertyGroup<Logger_PropertyGroup>(configurationName);
             crazyGames = preferencesReader.GetPropertyGroup<CrazyGames_PropertyGroup>(configurationName);
             y8New = preferencesReader.GetPropertyGroup<Y8New_PropertyGroup>(configurationName);
             yandexGames = preferencesReader.GetPropertyGroup<YandexGames_PropertyGroup>(configurationName);
             msn = preferencesReader.GetPropertyGroup<MSN_PropertyGroup>(configurationName);
+            youtubePlayables = preferencesReader.GetPropertyGroup<YouTubePlayables_PropertyGroup>(configurationName);
             xiaomi = preferencesReader.GetPropertyGroup<Xiaomi_PropertyGroup>(configurationName);
             gameDistribution = preferencesReader.GetPropertyGroup<GameDistribution_PropertyGroup>(configurationName);
             laggedNew = preferencesReader.GetPropertyGroup<LaggedNew_PropertyGroup>(configurationName);
@@ -62,6 +66,7 @@ namespace PrimeGames.SDK.PrimeWeb
             ok = preferencesReader.GetPropertyGroup<OK_PropertyGroup>(configurationName);
             lumixGames = preferencesReader.GetPropertyGroup<LumixGames_PropertyGroup>(configurationName);
             poki = preferencesReader.GetPropertyGroup<Poki_PropertyGroup>(configurationName);
+            if (configurationName == nameof(PrimeYouTubeConfiguration)) framework.forcePlatformType = "YouTubePlayables";
         }
 
     }

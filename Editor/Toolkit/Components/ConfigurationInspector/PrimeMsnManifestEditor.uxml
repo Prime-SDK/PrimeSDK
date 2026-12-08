@@ -1,0 +1,14 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="True">
+    <Style src="PrimeMsnManifestEditor.uss" />
+    <ui:VisualElement class="prime-manifest-editor">
+        <ui:HelpBox text="Edit manifest JSON overrides. Empty fields use the game name and fullscreen defaults. The build adds the game icon and leaderboard settings from the MSN tab. Other manifest fields are preserved." message-type="Info" />
+        <ui:ScrollView class="prime-manifest-scroll">
+            <ui:TextField name="ManifestJson" multiline="true" class="prime-manifest-json" />
+        </ui:ScrollView>
+        <ui:HelpBox name="ManifestError" message-type="Error" />
+        <ui:VisualElement class="prime-manifest-actions">
+            <ui:Button name="ImportManifest" text="Import manifest" />
+            <ui:Button name="SaveManifest" text="Save" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

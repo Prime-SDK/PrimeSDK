@@ -4,6 +4,19 @@ const primeSDK_pause_library = {
         return !!(Module.PrimeSDK && Module.PrimeSDK.pause && Module.PrimeSDK.pause.isPaused);
     },
 
+
+    primeSDK_pause_setBrandingVisible: function (value) {
+        Module.primeSDKShowPauseBrandingVisible = !!value;
+        if (Module.primeSDKShowPause) {
+            Module.primeSDKShowPause.brandingVisible = !!value;
+            if (Module.primeSDKShowPause.overlay) {
+                const watermark = Module.primeSDKShowPause.overlay.querySelector('.prime-sdk-show-pause__watermark');
+                if (watermark) {
+                    watermark.style.display = value ? '' : 'none';
+                }
+            }
+        }
+    },
     primeSDK_pause_onPauseChange: function (onPauseChange_ptr) {
         const onPauseChange = (isPaused) => {
             Module.invokeMonoPCallback(-1, onPauseChange_ptr, isPaused);
@@ -37,6 +50,7 @@ const primeSDK_pause_library = {
             enabled: false,
             initialized: false,
             visible: false,
+            brandingVisible: Module.primeSDKShowPauseBrandingVisible !== false,
             pendingShow: false,
             focusLost: false,
             manualContinue: null,
@@ -378,6 +392,8 @@ const primeSDK_pause_library = {
                 </div>
             `;
             overlay.querySelector('.prime-sdk-show-pause__text').textContent = getMessage();
+            const watermark = overlay.querySelector('.prime-sdk-show-pause__watermark');
+            watermark.style.display = state.brandingVisible ? '' : 'none';
             overlay.querySelector('.prime-sdk-show-pause__watermark').addEventListener('click', (event) => {
                 event.preventDefault();
                 event.stopPropagation();
@@ -683,6 +699,8 @@ const primeSDK_pause_library = {
             ].join('');
 
             overlay.querySelector('.prime-sdk-show-pause__text').textContent = getMessage();
+            const watermark = overlay.querySelector('.prime-sdk-show-pause__watermark');
+            watermark.style.display = state.brandingVisible ? '' : 'none';
 
             const updateOverlayBounds = () => applyOverlayBounds(overlay);
             updateOverlayBounds();
@@ -751,3 +769,4 @@ const primeSDK_pause_library = {
 
 };
 mergeInto(LibraryManager.library, primeSDK_pause_library);
+

@@ -1,0 +1,4 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="True">
+    <ui:Label name="Empty" text="No assets found in this scope. Check the analysis and filters." class="prime-optimizer-note" />
+    <ui:ListView name="Candidates" fixed-item-height="24" selection-type="None" />
+</ui:UXML>

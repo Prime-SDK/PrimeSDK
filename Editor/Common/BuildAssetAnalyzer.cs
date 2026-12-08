@@ -192,10 +192,14 @@ namespace PrimeGames.SDK.Editor {
         public int ModelCount;
         public int MaterialCount;
         public int SkippedCount;
+        public int TextureAlignmentIssueCount;
+        public bool Canceled;
 
         public string StatusMessage {
             get {
-                return $"Optimized textures: {TextureCount}, audio: {AudioCount}, models: {ModelCount}, materials: {MaterialCount}, skipped: {SkippedCount}";
+                string message = $"Optimized textures: {TextureCount}, audio: {AudioCount}, models: {ModelCount}, materials: {MaterialCount}, skipped: {SkippedCount}";
+                if (TextureAlignmentIssueCount > 0) message += $", texture alignment issues: {TextureAlignmentIssueCount}";
+                return Canceled ? $"Optimization stopped. {message}" : message;
             }
         }
 
@@ -216,61 +220,42 @@ namespace PrimeGames.SDK.Editor {
             { OptimizerPlatforms.DedicatedServer, "Server" }
         };
 
-        private static BuildTarget? analysisBuildTarget;
+        private const int ScanBatchSize = 64;
+        private const int OptimizationBatchSize = 16;
 
-        public static BuildAssetAnalysis AnalyzeEnabledBuildScenes(BuildTarget? target = null) {
-            analysisBuildTarget = target;
-            try {
-                string[] scenes = GetEnabledBuildScenes();
-                if (scenes.Length == 0) {
-                    throw new InvalidOperationException("No enabled scenes in Build Settings.");
-                }
+        internal static string ReportsFolder => Path.Combine(PackageTools.ProjectPath, "Logs", "BuildReports").NormalizePath();
 
-                string[] dependencies;
-                try {
-                    EditorUtility.DisplayProgressBar("PrimeSDK Build Analysis", "Collecting scene dependencies...", 0.15f);
-                    dependencies = AssetDatabase.GetDependencies(scenes, true);
-                }
-                finally {
-                    EditorUtility.ClearProgressBar();
-                }
+        public static BuildAssetAnalysis AnalyzeEnabledBuildScenes(BuildTarget? target = null, long? exportSize = null) {
+            var analysis = new BuildAssetAnalysis();
+            BuildTarget buildTarget = target ?? EditorUserBuildSettings.activeBuildTarget;
+            PrimeEditorDialog.RunProgress("PrimeSDK Build Analysis", AnalyzeScenes(analysis, buildTarget));
+            SaveReport(analysis, buildTarget, exportSize);
+            return analysis;
+        }
 
-                BuildAssetAnalysis analysis = new();
-                HashSet<string> uniquePaths = new(dependencies ?? Array.Empty<string>());
-                int index = 0;
-                foreach (string path in uniquePaths) {
-                    index++;
-                    if (index % 250 == 0) {
-                        EditorUtility.DisplayProgressBar("PrimeSDK Build Analysis", "Analyzing assets...", index / Mathf.Max(1f, uniquePaths.Count));
-                    }
-
-                    if (!IsProjectAssetPath(path)) {
-                        continue;
-                    }
-
-                    Type assetType = AssetDatabase.GetMainAssetTypeAtPath(path);
-                    BuildAssetCategory category = Categorize(path, assetType);
-                    long sourceSizeBytes = GetFileSizeForAssetPath(path);
-                    long sizeBytes = EstimateBuildSizeForAssetPath(path, assetType, category, sourceSizeBytes);
-                    BuildAssetInfo assetInfo = new() {
-                        Path = path,
-                        SizeBytes = sizeBytes,
-                        SourceSizeBytes = sourceSizeBytes,
-                        TypeName = assetType != null ? assetType.Name : "Unknown",
-                        Category = category
-                    };
-                    analysis.Assets.Add(assetInfo);
-                    analysis.TotalSizeBytes += sizeBytes;
-                }
-
-                EditorUtility.ClearProgressBar();
-                analysis.Assets.Sort((left, right) => right.SizeBytes.CompareTo(left.SizeBytes));
-                SaveReport(analysis);
-                return analysis;
+        private static IEnumerable<(string, float)> AnalyzeScenes(BuildAssetAnalysis analysis, BuildTarget target) {
+            yield return ("Collecting scene dependencies…", 0f);
+            string[] scenes = GetEnabledBuildScenes();
+            if (scenes.Length == 0) {
+                throw new InvalidOperationException("No enabled scenes in Build Settings.");
             }
-            finally {
-                analysisBuildTarget = null;
+
+            var paths = new HashSet<string>(AssetDatabase.GetDependencies(scenes, true) ?? Array.Empty<string>());
+            int index = 0;
+            foreach (string path in paths) {
+                if (index % ScanBatchSize == 0) {
+                    yield return ($"Analyzing assets ({index}/{paths.Count})…", index / (float)paths.Count);
+                }
+                index++;
+
+                if (!IsProjectAssetPath(path)) continue;
+                Type assetType = AssetDatabase.GetMainAssetTypeAtPath(path);
+                BuildAssetCategory category = Categorize(path, assetType);
+                BuildAssetInfo asset = ReadAssetInfo(path, assetType, category, target);
+                analysis.Assets.Add(asset);
+                analysis.TotalSizeBytes += asset.SizeBytes;
             }
+            analysis.Assets.Sort((left, right) => right.SizeBytes.CompareTo(left.SizeBytes));
         }
 
         public static BuildAssetOptimizationPlan CreateOptimizationPlan(BuildAssetAnalysis analysis, BuildAssetOptimizationProfile profile) {
@@ -323,6 +308,28 @@ namespace PrimeGames.SDK.Editor {
             return plan;
         }
 
+        public static BuildAssetOptimizationPlan CreateAllAssetsOptimizationPlan(BuildAssetOptimizationProfile profile, BuildTarget target) {
+            var plan = new BuildAssetOptimizationPlan();
+            PrimeEditorDialog.RunProgress("PrimeSDK Asset Scan", ScanProjectAssets(plan, profile, target));
+            return plan;
+        }
+
+        private static IEnumerable<(string, float)> ScanProjectAssets(BuildAssetOptimizationPlan plan, BuildAssetOptimizationProfile profile, BuildTarget target) {
+            yield return ("Collecting project assets…", 0f);
+            string[] guids = AssetDatabase.FindAssets(string.Empty, new[] { "Assets" });
+            var uniquePaths = new HashSet<string>();
+            for (int index = 0; index < guids.Length; index++) {
+                if (index % ScanBatchSize == 0) {
+                    yield return ($"Scanning project assets ({index}/{guids.Length})…", index / (float)guids.Length);
+                }
+
+                string path = AssetDatabase.GUIDToAssetPath(guids[index]);
+                if (!string.IsNullOrEmpty(path) && uniquePaths.Add(path)) {
+                    AddAllAssetsOptimizationCandidate(plan, path, profile, target);
+                }
+            }
+        }
+
         public static BuildAssetOptimizationResult OptimizeEnabledBuildSceneAssets() {
             BuildAssetOptimizationProfile profile = new() {
                 TextureMaxSize = LegacyTextureMaxSizeWebGL,
@@ -342,45 +349,128 @@ namespace PrimeGames.SDK.Editor {
             return ApplyOptimization(plan, profile);
         }
 
-        public static BuildAssetOptimizationResult ApplyOptimization(BuildAssetOptimizationPlan plan, BuildAssetOptimizationProfile profile) {
-            BuildAssetOptimizationResult result = new();
-            List<BuildAssetOptimizationCandidate> candidates = plan.SelectedCandidates.ToList();
+        public static BuildAssetOptimizationResult ApplyOptimization(BuildAssetOptimizationPlan plan, BuildAssetOptimizationProfile profile, BuildAssetCategory? category = null, BuildTarget? target = null) {
+            var result = new BuildAssetOptimizationResult();
+            List<BuildAssetOptimizationCandidate> candidates = plan.SelectedCandidates
+                .Where(candidate => !category.HasValue || candidate.Asset.Category == category.Value).ToList();
+            if (candidates.Count == 0) return result;
 
+            BuildTarget buildTarget = target ?? EditorUserBuildSettings.activeBuildTarget;
             try {
-                AssetDatabase.StartAssetEditing();
-                for (int i = 0; i < candidates.Count; i++) {
-                    BuildAssetOptimizationCandidate candidate = candidates[i];
-                    string path = candidate.Asset.Path;
-                    EditorUtility.DisplayProgressBar("PrimeSDK Asset Optimization", path, i / Mathf.Max(1f, candidates.Count));
+                PrimeEditorDialog.RunProgress("PrimeSDK Asset Optimization", OptimizeAssets(candidates, profile, buildTarget, result));
+            }
+            catch (OperationCanceledException) {
+                result.Canceled = true;
+            }
+            return result;
+        }
 
-                    bool changed = candidate.Asset.Category switch {
-                        BuildAssetCategory.Texture => OptimizeTexture(path, profile),
-                        BuildAssetCategory.Audio => OptimizeAudio(path, profile),
-                        BuildAssetCategory.Model => OptimizeModel(path, profile),
-                        BuildAssetCategory.Material => OptimizeMaterial(path, profile),
-                        _ => false
-                    };
-
-                    if (!changed) {
-                        result.SkippedCount++;
-                        continue;
+        private static IEnumerable<(string, float)> OptimizeAssets(List<BuildAssetOptimizationCandidate> candidates,
+            BuildAssetOptimizationProfile profile, BuildTarget target, BuildAssetOptimizationResult result) {
+            try {
+                for (int start = 0; start < candidates.Count; start += OptimizationBatchSize) {
+                    yield return ($"Applying asset settings ({start}/{candidates.Count})…", 0.9f * start / candidates.Count);
+                    int end = Math.Min(start + OptimizationBatchSize, candidates.Count);
+                    AssetDatabase.StartAssetEditing();
+                    try {
+                        for (int index = start; index < end; index++) {
+                            OptimizeCandidate(candidates[index].Asset, profile, target, result);
+                        }
                     }
-
-                    switch (candidate.Asset.Category) {
-                        case BuildAssetCategory.Texture: result.TextureCount++; break;
-                        case BuildAssetCategory.Audio: result.AudioCount++; break;
-                        case BuildAssetCategory.Model: result.ModelCount++; break;
-                        case BuildAssetCategory.Material: result.MaterialCount++; break;
+                    finally {
+                        AssetDatabase.StopAssetEditing();
                     }
                 }
             }
             finally {
-                AssetDatabase.StopAssetEditing();
-                EditorUtility.ClearProgressBar();
                 AssetDatabase.Refresh();
             }
 
-            return result;
+            if (!profile.TextureResizeSourceFiles) yield break;
+            for (int index = 0; index < candidates.Count; index++) {
+                if (index % ScanBatchSize == 0) {
+                    yield return ($"Verifying imported texture dimensions ({index}/{candidates.Count})…", 0.9f + 0.1f * index / candidates.Count);
+                }
+                BuildAssetInfo asset = candidates[index].Asset;
+                if (asset.Category == BuildAssetCategory.Texture && !VerifyTextureAlignment(asset.Path, profile, target)) {
+                    result.TextureAlignmentIssueCount++;
+                }
+            }
+        }
+
+        private static void OptimizeCandidate(BuildAssetInfo asset, BuildAssetOptimizationProfile profile, BuildTarget target, BuildAssetOptimizationResult result) {
+            bool changed = asset.Category switch {
+                BuildAssetCategory.Texture => OptimizeTexture(asset.Path, profile, target),
+                BuildAssetCategory.Audio => OptimizeAudio(asset.Path, profile),
+                BuildAssetCategory.Model => OptimizeModel(asset.Path, profile),
+                BuildAssetCategory.Material => OptimizeMaterial(asset.Path, profile),
+                _ => false
+            };
+            if (!changed) {
+                result.SkippedCount++;
+                return;
+            }
+
+            switch (asset.Category) {
+                case BuildAssetCategory.Texture: result.TextureCount++; break;
+                case BuildAssetCategory.Audio: result.AudioCount++; break;
+                case BuildAssetCategory.Model: result.ModelCount++; break;
+                case BuildAssetCategory.Material: result.MaterialCount++; break;
+            }
+        }
+
+        private static void AddAllAssetsOptimizationCandidate(BuildAssetOptimizationPlan plan, string path, BuildAssetOptimizationProfile profile, BuildTarget target) {
+            if (path.StartsWith("Assets/", StringComparison.Ordinal) == false) {
+                return;
+            }
+
+            Type assetType = AssetDatabase.GetMainAssetTypeAtPath(path);
+            BuildAssetCategory category = Categorize(path, assetType);
+            string reason;
+
+            switch (category) {
+                case BuildAssetCategory.Texture:
+                    if (!profile.OptimizeTextures || !IsTextureCandidate(path, profile, out reason)) {
+                        return;
+                    }
+                    plan.Textures.Add(CreateOptimizationCandidate(path, assetType, category, reason, target));
+                    break;
+                case BuildAssetCategory.Audio:
+                    if (!profile.OptimizeAudio || !IsAudioCandidate(path, profile, out reason)) {
+                        return;
+                    }
+                    plan.Audio.Add(CreateOptimizationCandidate(path, assetType, category, reason, target));
+                    break;
+                case BuildAssetCategory.Model:
+                    if (!profile.OptimizeModels || AssetImporter.GetAtPath(path) is not ModelImporter) {
+                        return;
+                    }
+                    plan.Models.Add(CreateOptimizationCandidate(path, assetType, category, "Model importer", target));
+                    break;
+                case BuildAssetCategory.Material:
+                    if (profile.OptimizeMaterials && path.EndsWith(".mat", StringComparison.OrdinalIgnoreCase)) {
+                        plan.Materials.Add(CreateOptimizationCandidate(path, assetType, category, "Material", target));
+                    }
+                    break;
+            }
+        }
+
+        private static BuildAssetOptimizationCandidate CreateOptimizationCandidate(string path, Type assetType, BuildAssetCategory category, string reason, BuildTarget target) {
+            return new BuildAssetOptimizationCandidate {
+                Asset = ReadAssetInfo(path, assetType, category, target),
+                Reason = reason
+            };
+        }
+
+        private static BuildAssetInfo ReadAssetInfo(string path, Type assetType, BuildAssetCategory category, BuildTarget target) {
+            long sourceSizeBytes = GetFileSizeForAssetPath(path);
+            return new BuildAssetInfo {
+                Path = path,
+                SizeBytes = EstimateBuildSizeForAssetPath(path, category, sourceSizeBytes, target),
+                SourceSizeBytes = sourceSizeBytes,
+                TypeName = assetType != null ? assetType.Name : "Unknown",
+                Category = category
+            };
         }
 
         public static string FormatBytes(long bytes) {
@@ -398,7 +488,7 @@ namespace PrimeGames.SDK.Editor {
             return candidates?.Sum(candidate => candidate.Asset.SizeBytes) ?? 0;
         }
 
-        private static bool OptimizeTexture(string path, BuildAssetOptimizationProfile profile) {
+        private static bool OptimizeTexture(string path, BuildAssetOptimizationProfile profile, BuildTarget target) {
             bool changed = false;
 
             if (Path.GetExtension(path).Equals(".spriteatlasv2", StringComparison.OrdinalIgnoreCase)) {
@@ -448,7 +538,7 @@ namespace PrimeGames.SDK.Editor {
             }
 
             if (profile.TextureResizeSourceFiles) {
-                changed |= ResizeSourceTextureIfNeeded(path, importer, profile);
+                changed |= ResizeSourceTextureIfNeeded(path, importer, profile, target);
             }
 
             if (changed) {
@@ -743,74 +833,137 @@ namespace PrimeGames.SDK.Editor {
             return changed;
         }
 
-        private static bool ResizeSourceTextureIfNeeded(string path, TextureImporter importer, BuildAssetOptimizationProfile profile) {
+        private static bool ResizeSourceTextureIfNeeded(string path, TextureImporter importer, BuildAssetOptimizationProfile profile, BuildTarget target) {
             string extension = Path.GetExtension(path).ToLowerInvariant();
-            if (extension is not ".png" and not ".jpg" and not ".jpeg") {
-                return false;
-            }
-            if (profile.TextureSkipResizeIfReadWrite && importer.isReadable) {
-                return false;
-            }
+            if (extension is not ".png" and not ".jpg" and not ".jpeg") return false;
+            if (profile.TextureSkipResizeIfReadWrite && importer.isReadable) return false;
 
-            Texture2D source = LoadTexture(path);
-            if (source == null) {
-                return false;
-            }
-
+            Texture2D source = null;
+            Texture2D resized = null;
             try {
-                if (!TryCalculateResize(source.width, source.height, importer.maxTextureSize, out int width, out int height)) {
+                source = LoadTexture(path);
+                if (source == null) {
+                    Logger.CreateWarning(nameof(BuildAssetAnalyzer), "Cannot decode source texture", path);
                     return false;
                 }
 
-                RenderTexture renderTexture = RenderTexture.GetTemporary(width, height);
-                RenderTexture previous = RenderTexture.active;
-                try {
-                    RenderTexture.active = renderTexture;
-                    Graphics.Blit(source, renderTexture);
-                    Texture2D resized = new(width, height, TextureFormat.RGBA32, false);
-                    resized.ReadPixels(new Rect(0, 0, width, height), 0, 0);
-                    resized.Apply();
+                string platformName = GetTexturePlatformName(target);
+                var platform = importer.GetPlatformTextureSettings(platformName);
+                int maxSize = platform.overridden ? platform.maxTextureSize : importer.maxTextureSize;
+                if (importer.textureType == TextureImporterType.Sprite && importer.spriteImportMode == SpriteImportMode.Multiple &&
+                    Math.Max(source.width, source.height) > maxSize) {
+                    Logger.CreateWarning(nameof(BuildAssetAnalyzer), "Keeping source scale to preserve sprite sheet rectangles", path);
+                    maxSize = Math.Max(source.width, source.height) + 3;
+                }
 
-                    byte[] bytes = extension == ".png" ? resized.EncodeToPNG() : resized.EncodeToJPG(profile.TextureCompressionQuality);
-                    File.WriteAllBytes(path, bytes);
-                    UnityEngine.Object.DestroyImmediate(resized);
-                    return true;
+                CalculateAlignedTextureSize(source.width, source.height, maxSize, out int contentWidth, out int contentHeight, out int width, out int height);
+                bool changed = importer.npotScale != TextureImporterNPOTScale.None;
+                if (width == source.width && height == source.height && contentWidth == source.width && contentHeight == source.height) {
+                    if (changed) importer.npotScale = TextureImporterNPOTScale.None;
+                    return changed;
                 }
-                finally {
-                    RenderTexture.active = previous;
-                    RenderTexture.ReleaseTemporary(renderTexture);
+
+                if (contentWidth != source.width || contentHeight != source.height) {
+                    resized = new Texture2D(contentWidth, contentHeight, TextureFormat.RGBA32, false);
+                    RenderTexture buffer = RenderTexture.GetTemporary(contentWidth, contentHeight);
+                    RenderTexture previous = RenderTexture.active;
+                    try {
+                        Graphics.Blit(source, buffer);
+                        RenderTexture.active = buffer;
+                        resized.ReadPixels(new Rect(0, 0, contentWidth, contentHeight), 0, 0);
+                        resized.Apply();
+                    }
+                    finally {
+                        RenderTexture.active = previous;
+                        RenderTexture.ReleaseTemporary(buffer);
+                    }
                 }
+
+                bool png = extension == ".png";
+                byte[] bytes = EncodeAlignedTexture(resized != null ? resized : source, width, height, png, profile.TextureCompressionQuality);
+                if (bytes == null || bytes.Length == 0) throw new IOException("Unable to encode " + path);
+                File.WriteAllBytes(path, bytes);
+                importer.npotScale = TextureImporterNPOTScale.None;
+                return true;
+            }
+            catch (Exception exception) {
+                Logger.CreateWarning(nameof(BuildAssetAnalyzer), "Cannot resize source texture", path, exception.Message);
+                return false;
             }
             finally {
-                UnityEngine.Object.DestroyImmediate(source);
+                if (resized != null) UnityEngine.Object.DestroyImmediate(resized);
+                if (source != null) UnityEngine.Object.DestroyImmediate(source);
             }
         }
 
-        private static bool TryCalculateResize(int sourceWidth, int sourceHeight, int maxSize, out int width, out int height) {
-            width = sourceWidth;
-            height = sourceHeight;
-            if (sourceWidth < 4 || sourceHeight < 4) {
+        private static bool VerifyTextureAlignment(string path, BuildAssetOptimizationProfile profile, BuildTarget target) {
+            string extension = Path.GetExtension(path).ToLowerInvariant();
+            if (extension is not ".png" and not ".jpg" and not ".jpeg") return true;
+            if (AssetImporter.GetAtPath(path) is not TextureImporter importer) return false;
+            if (profile.TextureSkipResizeIfReadWrite && importer.isReadable) return true;
+
+            importer.GetSourceTextureWidthAndHeight(out int width, out int height);
+            if (!HasAlignedDimensions(width, height)) {
+                Logger.CreateWarning(nameof(BuildAssetAnalyzer), "Source texture dimensions must be multiples of four", path, $"{width} × {height}");
                 return false;
             }
 
-            if (maxSize > 0 && (sourceWidth > maxSize || sourceHeight > maxSize)) {
-                float ratio = sourceWidth >= sourceHeight ? maxSize / (float)sourceWidth : maxSize / (float)sourceHeight;
-                width = Mathf.RoundToInt(sourceWidth * ratio);
-                height = Mathf.RoundToInt(sourceHeight * ratio);
+            if (target != EditorUserBuildSettings.activeBuildTarget) return true;
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (texture != null && HasAlignedDimensions(texture.width, texture.height)) return true;
+            Logger.CreateWarning(nameof(BuildAssetAnalyzer), "Imported texture dimensions do not support DXT blocks", path,
+                texture == null ? "Texture unavailable" : $"{texture.width} × {texture.height}");
+            return false;
+        }
+
+        private static bool HasAlignedDimensions(int width, int height) => width > 0 && height > 0 && width % 4 == 0 && height % 4 == 0;
+
+        internal static void CalculateAlignedTextureSize(int width, int height, int maxSize,
+            out int contentWidth, out int contentHeight, out int alignedWidth, out int alignedHeight) {
+            int alignedLimit = Mathf.Max(4, maxSize - maxSize % 4);
+            float scale = Mathf.Min(1f, alignedLimit / (float)Mathf.Max(width, height));
+            contentWidth = Mathf.Clamp(Mathf.RoundToInt(width * scale), 1, alignedLimit);
+            contentHeight = Mathf.Clamp(Mathf.RoundToInt(height * scale), 1, alignedLimit);
+            alignedWidth = (contentWidth + 3) & ~3;
+            alignedHeight = (contentHeight + 3) & ~3;
+        }
+
+        private static byte[] EncodeAlignedTexture(Texture2D content, int width, int height, bool png, int quality) {
+            int contentWidth = content.width;
+            int contentHeight = content.height;
+            if (width == contentWidth && height == contentHeight)
+                return png ? content.EncodeToPNG() : content.EncodeToJPG(quality);
+
+            Color32[] pixels = content.GetPixels32();
+            Color32[] padded = new Color32[width * height];
+            for (int y = 0; y < (png ? contentHeight : height); y++) {
+                int sourceRow = Mathf.Min(y, contentHeight - 1) * contentWidth;
+                int destinationRow = y * width;
+                Array.Copy(pixels, sourceRow, padded, destinationRow, contentWidth);
+                if (!png) {
+                    Color32 edge = pixels[sourceRow + contentWidth - 1];
+                    for (int x = contentWidth; x < width; x++) padded[destinationRow + x] = edge;
+                }
             }
 
-            width = Mathf.Max(4, Mathf.CeilToInt(width / 4f) * 4);
-            height = Mathf.Max(4, Mathf.CeilToInt(height / 4f) * 4);
-            return width != sourceWidth || height != sourceHeight;
+            Texture2D result = new(width, height, TextureFormat.RGBA32, false);
+            try {
+                result.SetPixels32(padded);
+                result.Apply();
+                return png ? result.EncodeToPNG() : result.EncodeToJPG(quality);
+            }
+            finally {
+                UnityEngine.Object.DestroyImmediate(result);
+            }
         }
 
         private static Texture2D LoadTexture(string path) {
-            if (!File.Exists(path)) {
-                return null;
-            }
+            if (!File.Exists(path)) return null;
             byte[] fileData = File.ReadAllBytes(path);
-            Texture2D texture = new(2, 2);
-            return texture.LoadImage(fileData) ? texture : null;
+            Texture2D texture = new(2, 2, TextureFormat.RGBA32, false);
+            if (texture.LoadImage(fileData)) return texture;
+            UnityEngine.Object.DestroyImmediate(texture);
+            return null;
         }
 
         private static bool SetImporterProperty<T>(AssetImporter importer, string propertyName, T value) {
@@ -877,14 +1030,18 @@ namespace PrimeGames.SDK.Editor {
                 .ToArray();
         }
 
-        private static void SaveReport(BuildAssetAnalysis analysis) {
+        private static void SaveReport(BuildAssetAnalysis analysis, BuildTarget? target, long? exportSize) {
             try {
-                string reportsFolder = Path.Combine(PackageTools.ProjectPath, "BuildReports").NormalizePath();
+                string reportsFolder = ReportsFolder;
                 Directory.CreateDirectory(reportsFolder);
-                string reportPath = Path.Combine(reportsFolder, $"PrimeSDK_BuildAnalysis_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.txt").NormalizePath();
+                string reportPath = Path.Combine(reportsFolder, $"PrimeSDK_BuildAnalysis_{DateTime.Now:yyyy-MM-dd_HH-mm-ss-fffffff}.txt").NormalizePath();
                 StringBuilder builder = new();
                 builder.AppendLine("PrimeSDK Build Analysis");
                 builder.AppendLine(analysis.StatusMessage);
+                builder.AppendLine($"Target: {target ?? EditorUserBuildSettings.activeBuildTarget}");
+                if (exportSize.HasValue) {
+                    builder.AppendLine($"Build export size: {FormatBytes(exportSize.Value)} ({exportSize.Value} bytes)");
+                }
                 builder.AppendLine();
                 foreach (BuildAssetInfo asset in analysis.Assets.Take(200)) {
                     builder.AppendLine($"{FormatBytes(asset.SizeBytes),10} estimated | {FormatBytes(asset.SourceSizeBytes),10} source | {asset.Category,-8} | {asset.Path}");
@@ -896,10 +1053,10 @@ namespace PrimeGames.SDK.Editor {
             }
         }
 
-        private static long EstimateBuildSizeForAssetPath(string path, Type assetType, BuildAssetCategory category, long sourceSizeBytes) {
+        private static long EstimateBuildSizeForAssetPath(string path, BuildAssetCategory category, long sourceSizeBytes, BuildTarget target) {
             try {
                 return category switch {
-                    BuildAssetCategory.Texture => EstimateTextureBuildSize(path, sourceSizeBytes),
+                    BuildAssetCategory.Texture => EstimateTextureBuildSize(path, sourceSizeBytes, target),
                     BuildAssetCategory.Audio => EstimateAudioBuildSize(path, sourceSizeBytes),
                     BuildAssetCategory.Model => EstimateModelBuildSize(path, sourceSizeBytes),
                     BuildAssetCategory.Material => Math.Max(512, sourceSizeBytes),
@@ -914,7 +1071,7 @@ namespace PrimeGames.SDK.Editor {
             }
         }
 
-        private static long EstimateTextureBuildSize(string path, long sourceSizeBytes) {
+        private static long EstimateTextureBuildSize(string path, long sourceSizeBytes, BuildTarget target) {
             if (Path.GetExtension(path).Equals(".spriteatlasv2", StringComparison.OrdinalIgnoreCase)) {
                 return sourceSizeBytes;
             }
@@ -928,7 +1085,7 @@ namespace PrimeGames.SDK.Editor {
                 return sourceSizeBytes;
             }
 
-            TextureImporterPlatformSettings settings = GetEffectiveTexturePlatformSettings(importer);
+            TextureImporterPlatformSettings settings = GetEffectiveTexturePlatformSettings(importer, target);
             int maxSize = settings.maxTextureSize > 0 ? settings.maxTextureSize : importer.maxTextureSize;
             int width = texture.width;
             int height = texture.height;
@@ -947,8 +1104,8 @@ namespace PrimeGames.SDK.Editor {
             return Math.Max(512, estimated);
         }
 
-        private static TextureImporterPlatformSettings GetEffectiveTexturePlatformSettings(TextureImporter importer) {
-            string platformName = GetActiveTexturePlatformName();
+        private static TextureImporterPlatformSettings GetEffectiveTexturePlatformSettings(TextureImporter importer, BuildTarget target) {
+            string platformName = GetTexturePlatformName(target);
             TextureImporterPlatformSettings platformSettings = importer.GetPlatformTextureSettings(platformName);
             if (platformSettings.overridden) {
                 return platformSettings;
@@ -956,8 +1113,8 @@ namespace PrimeGames.SDK.Editor {
             return importer.GetDefaultPlatformTextureSettings();
         }
 
-        private static string GetActiveTexturePlatformName() {
-            return (analysisBuildTarget ?? EditorUserBuildSettings.activeBuildTarget) switch {
+        private static string GetTexturePlatformName(BuildTarget target) {
+            return target switch {
                 BuildTarget.WebGL => "WebGL",
                 BuildTarget.Android => "Android",
                 BuildTarget.iOS => "iPhone",

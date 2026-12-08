@@ -13,6 +13,7 @@ namespace PrimeGames.SDK.PrimeWeb {
     public class ShowPause : PrimeWebPause {
 
         [DllImport(Naming.InternalDll)] private static extern void primeSDK_pause_showContinuePrompt(int senderId, DelegateVoid onContinue);
+        [DllImport(Naming.InternalDll)] private static extern void primeSDK_pause_setBrandingVisible(bool value);
 
         private static readonly Dictionary<int, Action> continuePromptCallbacks = new();
         private static int nextContinuePromptId;
@@ -32,8 +33,20 @@ namespace PrimeGames.SDK.PrimeWeb {
 
         public ShowPause(ShowPause_Configuration configuration, IEventAggregator aggregator, IEventDispatcher eventDispatcher)
             : base(aggregator, eventDispatcher) {
+            bool continuePromptBrandingVisible = !configuration.HideContinuePromptBranding;
+            bool adsContinuePromptBrandingVisible = !configuration.HideAdsContinuePromptBranding;
+            PauseOverlayView.SetBrandingVisible(continuePromptBrandingVisible);
+            AdsContinuePromptView.SetBrandingVisible(adsContinuePromptBrandingVisible);
             if (Application.isEditor) {
                 PauseOverlayView.Clear();
+                return;
+            }
+
+            try {
+                primeSDK_pause_setBrandingVisible(continuePromptBrandingVisible);
+            }
+            catch (Exception exception) {
+                Logger.CreateError(this, nameof(primeSDK_pause_setBrandingVisible), exception);
             }
         }
 
@@ -68,3 +81,4 @@ namespace PrimeGames.SDK.PrimeWeb {
     }
 
 }
+

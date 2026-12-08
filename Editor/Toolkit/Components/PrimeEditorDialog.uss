@@ -1,0 +1,26 @@
+.prime-dialog {
+    flex-grow: 1;
+    min-height: 0;
+    padding: 14px 18px;
+    background-color: rgb(14, 15, 16);
+    border-top-width: 3px;
+    border-top-color: rgb(255, 125, 20);
+}
+
+.prime-dialog-title {
+    color: rgb(255, 125, 20);
+    font-size: 18px;
+    -unity-font-style: bold;
+    white-space: normal;
+    flex-shrink: 0;
+    margin-bottom: 8px;
+}
+
+.prime-dialog-scroll { flex-grow: 1; min-height: 0; }
+.prime-dialog-message { white-space: normal; color: rgb(226, 226, 226); }
+.prime-dialog-progress { flex-shrink: 0; margin-top: 8px; }
+.prime-dialog-progress .unity-progress-bar__progress { background-color: rgb(194, 83, 15); }
+.prime-dialog-actions { flex-direction: row; justify-content: flex-end; flex-shrink: 0; margin-top: 8px; }
+.prime-dialog-actions > Button { min-width: 84px; min-height: 24px; }
+.prime-dialog-confirm { border-color: rgb(220, 111, 35); }
+.prime-dialog-hidden { display: none; }

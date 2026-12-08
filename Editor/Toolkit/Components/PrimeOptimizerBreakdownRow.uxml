@@ -1,0 +1,10 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="True">
+    <ui:VisualElement class="prime-optimizer-data-row">
+        <ui:Label name="Category" class="prime-optimizer-row-category" />
+        <ui:Label name="Count" class="prime-optimizer-row-count" />
+        <ui:Label name="Size" class="prime-optimizer-row-size" />
+        <ui:VisualElement class="prime-optimizer-bar-frame">
+            <ui:VisualElement name="Progress" class="prime-optimizer-bar" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

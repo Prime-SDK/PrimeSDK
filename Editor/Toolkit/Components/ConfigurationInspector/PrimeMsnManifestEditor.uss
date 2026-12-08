@@ -1,0 +1,5 @@
+.prime-manifest-editor { flex-grow: 1; min-height: 0; padding: 8px; }
+.prime-manifest-scroll { flex-grow: 1; min-height: 0; }
+.prime-manifest-json { min-height: 160px; }
+.prime-manifest-actions { flex-direction: row; }
+.prime-manifest-adaptive .prime-manifest-actions { flex-wrap: wrap; }

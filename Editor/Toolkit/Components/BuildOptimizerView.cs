@@ -29,14 +29,6 @@ namespace PrimeGames.SDK.Editor {
         private const string CurrentBuildFileNameKey = "CurrentBuildFileName";
         private const string CurrentBuildExportFormatKey = "CurrentBuildExportFormat";
         private const int TopAssetCount = 12;
-        private const int CandidatePreviewCount = 80;
-        private const float SettingLabelWidth = 190f;
-        private const float SettingFieldWidth = 360f;
-        private const float SettingTextFieldWidth = 520f;
-        private const float SettingValueFieldWidth = 64f;
-        private static readonly Color Accent = new(1f, 0.49f, 0.08f);
-        private static readonly Color PanelBackground = new(0.055f, 0.058f, 0.064f);
-        private static readonly Color Muted = new(0.68f, 0.68f, 0.68f);
 
         private readonly BuildAssetOptimizationProfile profile = new();
         private readonly Dictionary<OptimizerStep, Button> stepButtons = new();
@@ -49,6 +41,7 @@ namespace PrimeGames.SDK.Editor {
         private Label wizardStatusLabel;
 
         private BuildAssetAnalysis currentAnalysis;
+        private bool allProjectAssets;
         private BuildAssetOptimizationPlan currentPlan = new();
         private long lastBuildSizeBytes;
         private OptimizerStep currentStep = OptimizerStep.Overview;
@@ -62,78 +55,39 @@ namespace PrimeGames.SDK.Editor {
         }
 
         private void BuildLayout() {
-            ScrollView scrollView = new(ScrollViewMode.Vertical) {
-                style = {
-                    flexGrow = 1
+            VisualTreeReference.LoadVisualTree("PrimeBuildOptimizer").CloneTree(this);
+            this.Q<Button>("BuildAndAnalyze").clicked += BuildAndAnalyze;
+            this.Q<Button>("AnalyzeOnly").clicked += AnalyzeOnly;
+            this.Q<Button>("OpenReports").clicked += OpenReportsFolder;
+            statusLabel = this.Q<Label>("Status");
+            summaryCards = this.Q("SummaryCards");
+            categoryContainer = this.Q("Categories");
+            topAssetsContainer = this.Q("TopAssets");
+            wizardStatusLabel = this.Q<Label>("WizardStatus");
+            wizardContainer = this.Q("WizardBody");
+            this.Q<Button>("Back").clicked += () => SetStep(GetPreviousStep());
+            this.Q<Button>("Next").clicked += () => SetStep(GetNextStep());
+            var scope = this.Q<DropdownField>("AssetScope");
+            scope.choices = new List<string> { "Build Scene Dependencies", "All Project Assets" };
+            scope.index = 0;
+            scope.RegisterValueChangedCallback(_ => {
+                bool previousScope = allProjectAssets;
+                allProjectAssets = scope.index == 1;
+                try {
+                    RebuildPlan(false);
+                    RenderWizard();
                 }
-            };
-            Add(scrollView);
-
-            VisualElement content = new() {
-                style = {
-                    paddingLeft = 18,
-                    paddingRight = 18,
-                    paddingTop = 14,
-                    paddingBottom = 18
+                catch (OperationCanceledException exception) {
+                    allProjectAssets = previousScope;
+                    scope.SetValueWithoutNotify(scope.choices[previousScope ? 1 : 0]);
+                    statusLabel.text = exception.Message;
                 }
-            };
-            scrollView.Add(content);
-
-            VisualElement header = CreatePanel();
-            header.style.minHeight = 110;
-            header.style.borderTopColor = Accent;
-            header.style.borderTopWidth = 3;
-            content.Add(header);
-
-            Label title = CreateLabel("Build Optimizer", 22, FontStyle.Bold, Accent);
-            title.style.marginTop = 12;
-            title.style.marginLeft = 16;
-            header.Add(title);
-
-            Label subtitle = CreateLabel("Analyze build dependencies, configure asset optimization and apply safe importer changes.", 12, FontStyle.Normal, new Color(0.78f, 0.78f, 0.78f));
-            subtitle.style.marginLeft = 16;
-            subtitle.style.marginTop = 4;
-            header.Add(subtitle);
-
-            VisualElement actionRow = new() {
-                style = {
-                    flexDirection = FlexDirection.Row,
-                    marginLeft = 16,
-                    marginTop = 14,
-                    marginBottom = 14
-                }
-            };
-            header.Add(actionRow);
-
-            actionRow.Add(CreateActionButton("Build & Analyze", BuildAndAnalyze));
-            actionRow.Add(CreateActionButton("Analyze Only", AnalyzeOnly));
-            actionRow.Add(CreateActionButton("Open Reports", OpenReportsFolder));
-
-            statusLabel = CreateLabel("No analysis yet.", 12, FontStyle.Normal, new Color(0.82f, 0.82f, 0.82f));
-            statusLabel.style.marginTop = 10;
-            statusLabel.style.whiteSpace = WhiteSpace.Normal;
-            content.Add(statusLabel);
-
-            summaryCards = new() {
-                style = {
-                    flexDirection = FlexDirection.Row,
-                    marginTop = 12,
-                    marginBottom = 12
-                }
-            };
-            content.Add(summaryCards);
-
-            content.Add(CreateSectionHeader("Build Breakdown"));
-            categoryContainer = CreatePanel();
-            content.Add(categoryContainer);
-
-            content.Add(CreateSectionHeader("Largest Assets"));
-            topAssetsContainer = CreatePanel();
-            content.Add(topAssetsContainer);
-
-            wizardContainer = CreatePanel();
-            wizardContainer.style.marginTop = 12;
-            content.Add(wizardContainer);
+            });
+            foreach (OptimizerStep step in Enum.GetValues(typeof(OptimizerStep))) {
+                var button = this.Q<Button>(step.ToString());
+                stepButtons[step] = button;
+                button.clicked += () => SetStep(step);
+            }
         }
 
         private void AnalyzeOnly() {
@@ -146,6 +100,9 @@ namespace PrimeGames.SDK.Editor {
                 RenderAnalysis();
                 RenderWizard();
             }
+            catch (OperationCanceledException exception) {
+                statusLabel.text = exception.Message;
+            }
             catch (Exception exception) {
                 statusLabel.text = exception.Message;
                 Logger.CreateError(nameof(BuildOptimizerView), "Build analysis failed", exception.Message);
@@ -154,6 +111,10 @@ namespace PrimeGames.SDK.Editor {
 
         private void BuildAndAnalyze() {
             try {
+                if (TryBuildWithExtension()) {
+                    return;
+                }
+
                 BuildTarget target = GetSelectedBuildTarget();
                 switch (target) {
                     case BuildTarget.WebGL:
@@ -163,13 +124,37 @@ namespace PrimeGames.SDK.Editor {
                         BuildAndAnalyzeAndroid();
                         break;
                     default:
-                        throw new InvalidOperationException($"Build Optimizer supports WebGL and Android pipelines. Current target: {target}");
+                        throw new InvalidOperationException($"Build Optimizer does not have a build pipeline for current target: {target}");
                 }
+            }
+            catch (OperationCanceledException exception) {
+                statusLabel.text = exception.Message;
             }
             catch (Exception exception) {
                 statusLabel.text = exception.Message;
                 Logger.CreateError(nameof(BuildOptimizerView), "Build and analysis failed", exception.Message);
             }
+        }
+
+        private bool TryBuildWithExtension() {
+            foreach (IToolkitBuildSettingsExtension extension in ToolkitExtensions.AvailableBuildSettingsExtensions) {
+                MethodInfo method = extension.GetType().GetMethod(
+                    "TryBuildAndAnalyze",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                    null,
+                    new[] { typeof(Action<string>) },
+                    null);
+
+                if (method == null || method.ReturnType != typeof(bool)) {
+                    continue;
+                }
+
+                if (method.Invoke(extension, new object[] { new Action<string>(message => statusLabel.text = message) }) is bool handled && handled) {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void BuildAndAnalyzeWebGL() {
@@ -229,21 +214,24 @@ namespace PrimeGames.SDK.Editor {
         }
 
         private void RenderBuildAnalysis(string outputPath, BuildTarget target) {
-            currentAnalysis = BuildAssetAnalyzer.AnalyzeEnabledBuildScenes(target);
-            lastBuildSizeBytes = GetOutputSizeBytes(outputPath);
+            long buildSize = GetOutputSizeBytes(outputPath);
+            currentAnalysis = BuildAssetAnalyzer.AnalyzeEnabledBuildScenes(target, buildSize);
+            lastBuildSizeBytes = buildSize;
             statusLabel.text = $"{currentAnalysis.StatusMessage} | Target: {target} | Build: {BuildAssetAnalyzer.FormatBytes(lastBuildSizeBytes)}";
             RebuildPlan();
             RenderAnalysis();
             RenderWizard();
         }
 
-        private void ApplySelectedOptimization() {
-            if (!currentPlan.SelectedCandidates.Any()) {
+        private void ApplySelectedOptimization() => ApplySelectedOptimization(null);
+
+        private void ApplySelectedOptimization(BuildAssetCategory? category) {
+            if (!currentPlan.SelectedCandidates.Any(candidate => !category.HasValue || candidate.Asset.Category == category.Value)) {
                 wizardStatusLabel.text = "No selected assets to optimize.";
                 return;
             }
 
-            bool confirmed = EditorUtility.DisplayDialog(
+            bool confirmed = PrimeEditorDialog.Confirm(
                 "PrimeSDK Asset Optimization",
                 "This will change import settings for selected assets under Assets/.\n\nPackages/ assets are never modified.",
                 "Apply",
@@ -254,12 +242,18 @@ namespace PrimeGames.SDK.Editor {
             }
 
             try {
-                BuildAssetOptimizationResult result = BuildAssetAnalyzer.ApplyOptimization(currentPlan, profile);
+                BuildAssetOptimizationResult result = BuildAssetAnalyzer.ApplyOptimization(currentPlan, profile, category, GetSelectedBuildTarget());
                 statusLabel.text = result.StatusMessage;
-                currentAnalysis = BuildAssetAnalyzer.AnalyzeEnabledBuildScenes(GetSelectedBuildTarget());
+                if (result.Canceled) return;
+                if (currentAnalysis != null) {
+                    currentAnalysis = BuildAssetAnalyzer.AnalyzeEnabledBuildScenes(GetSelectedBuildTarget());
+                }
                 RebuildPlan();
                 RenderAnalysis();
                 RenderWizard();
+            }
+            catch (OperationCanceledException exception) {
+                statusLabel.text = exception.Message;
             }
             catch (Exception exception) {
                 statusLabel.text = exception.Message;
@@ -268,13 +262,23 @@ namespace PrimeGames.SDK.Editor {
         }
 
         private void OpenReportsFolder() {
-            string reportsFolder = Path.Combine(PackageTools.ProjectPath, "BuildReports").NormalizePath();
+            string reportsFolder = BuildAssetAnalyzer.ReportsFolder;
             Directory.CreateDirectory(reportsFolder);
             EditorUtility.RevealInFinder(reportsFolder + Path.AltDirectorySeparatorChar);
         }
 
-        private void RebuildPlan() {
-            currentPlan = BuildAssetAnalyzer.CreateOptimizationPlan(currentAnalysis, profile);
+        private void RebuildPlan(bool keepSelection = true) {
+            var selection = keepSelection
+                ? currentPlan.AllCandidates.ToDictionary(candidate => candidate.Asset.Path, candidate => candidate.Selected)
+                : null;
+            currentPlan = allProjectAssets
+                ? BuildAssetAnalyzer.CreateAllAssetsOptimizationPlan(profile, GetSelectedBuildTarget())
+                : BuildAssetAnalyzer.CreateOptimizationPlan(currentAnalysis, profile);
+            if (selection != null) {
+                foreach (var candidate in currentPlan.AllCandidates) {
+                    if (selection.TryGetValue(candidate.Asset.Path, out bool selected)) candidate.Selected = selected;
+                }
+            }
         }
 
         private void RenderEmptyState() {
@@ -284,10 +288,9 @@ namespace PrimeGames.SDK.Editor {
             summaryCards.Add(CreateSummaryCard("Estimated Assets", "0 B", "No analysis"));
 
             categoryContainer.Clear();
-            categoryContainer.Add(CreateMutedText("No analysis data. Click Build & Analyze or Analyze Only."));
-
             topAssetsContainer.Clear();
-            topAssetsContainer.Add(CreateMutedText("Largest assets will appear here after analysis."));
+            this.Q("NoBreakdown").style.display = DisplayStyle.Flex;
+            this.Q("NoTopAssets").style.display = DisplayStyle.Flex;
         }
 
         private void RenderAnalysis() {
@@ -296,6 +299,8 @@ namespace PrimeGames.SDK.Editor {
                 return;
             }
 
+            this.Q("NoBreakdown").style.display = DisplayStyle.None;
+            this.Q("NoTopAssets").style.display = DisplayStyle.None;
             summaryCards.Clear();
             summaryCards.Add(CreateSummaryCard("Build Size", lastBuildSizeBytes > 0 ? BuildAssetAnalyzer.FormatBytes(lastBuildSizeBytes) : "Not built", lastBuildSizeBytes > 0 ? "Export output" : "Analysis only"));
             summaryCards.Add(CreateSummaryCard("Tracked Assets", currentAnalysis.Assets.Count.ToString(), "Build scene dependencies"));
@@ -321,58 +326,9 @@ namespace PrimeGames.SDK.Editor {
 
         private void RenderWizard() {
             wizardContainer.Clear();
-            stepButtons.Clear();
-
-            VisualElement header = new() {
-                style = {
-                    paddingLeft = 14,
-                    paddingRight = 14,
-                    paddingTop = 12,
-                    paddingBottom = 12
-                }
-            };
-            wizardContainer.Add(header);
-
-            Label title = CreateLabel("Optimize Assets", 20, FontStyle.Bold, Accent);
-            header.Add(title);
-
-            Label description = CreateLabel("Configure imported asset optimization before applying changes. Run analysis first to populate candidates.", 12, FontStyle.Normal, Muted);
-            description.style.marginTop = 3;
-            header.Add(description);
-
-            VisualElement steps = new() {
-                style = {
-                    flexDirection = FlexDirection.Row,
-                    marginTop = 12
-                }
-            };
-            header.Add(steps);
-
-            foreach (OptimizerStep step in Enum.GetValues(typeof(OptimizerStep))) {
-                Button stepButton = new(() => SetStep(step)) {
-                    text = GetStepName(step)
-                };
-                stepButton.style.flexGrow = 1;
-                stepButton.style.marginRight = 4;
-                stepButton.style.height = 24;
-                steps.Add(stepButton);
-                stepButtons[step] = stepButton;
-            }
             UpdateStepButtons();
-
-            wizardStatusLabel = CreateLabel(GetWizardStatus(), 12, FontStyle.Normal, new Color(0.82f, 0.82f, 0.82f));
-            wizardStatusLabel.style.marginLeft = 14;
-            wizardStatusLabel.style.marginBottom = 10;
-            wizardContainer.Add(wizardStatusLabel);
-
-            VisualElement body = new() {
-                style = {
-                    paddingLeft = 14,
-                    paddingRight = 14,
-                    paddingBottom = 14
-                }
-            };
-            wizardContainer.Add(body);
+            wizardStatusLabel.text = GetWizardStatus();
+            VisualElement body = wizardContainer;
 
             switch (currentStep) {
                 case OptimizerStep.Overview: RenderOptimizationOverview(body); break;
@@ -383,193 +339,179 @@ namespace PrimeGames.SDK.Editor {
                 case OptimizerStep.Apply: RenderApplyStep(body); break;
             }
 
-            body.Add(CreateWizardNavigation());
+            this.Q<Button>("Back").SetEnabled(currentStep != OptimizerStep.Overview);
+            this.Q<Button>("Next").SetEnabled(currentStep != OptimizerStep.Apply);
+            this.Q<Label>("CurrentStep").text = GetStepName(currentStep);
         }
 
         private void RenderOptimizationOverview(VisualElement body) {
-            VisualElement cards = new() {
-                style = {
-                    flexDirection = FlexDirection.Row,
-                    marginTop = 8,
-                    marginBottom = 8
-                }
-            };
-            body.Add(cards);
+            var view = VisualTreeReference.LoadVisualTree("PrimeOptimizerOverview").CloneTree();
+            var cards = view.Q("Cards");
             cards.Add(CreateSummaryCard("Textures", currentPlan.Textures.Count.ToString(), BuildAssetAnalyzer.FormatBytes(BuildAssetAnalyzer.GetCandidatesSize(currentPlan.Textures))));
             cards.Add(CreateSummaryCard("Audio", currentPlan.Audio.Count.ToString(), BuildAssetAnalyzer.FormatBytes(BuildAssetAnalyzer.GetCandidatesSize(currentPlan.Audio))));
             cards.Add(CreateSummaryCard("Models", currentPlan.Models.Count.ToString(), BuildAssetAnalyzer.FormatBytes(BuildAssetAnalyzer.GetCandidatesSize(currentPlan.Models))));
             cards.Add(CreateSummaryCard("Materials", currentPlan.Materials.Count.ToString(), BuildAssetAnalyzer.FormatBytes(BuildAssetAnalyzer.GetCandidatesSize(currentPlan.Materials))));
 
-            body.Add(CreateMutedText(currentAnalysis == null
-                ? "Run Build & Analyze or Analyze Only before applying optimization."
-                : "Use the next steps to review candidates and tune import settings."));
+            bool analysisRequired = currentAnalysis == null && !allProjectAssets;
+            view.Q("AnalysisRequired").style.display = analysisRequired ? DisplayStyle.Flex : DisplayStyle.None;
+            view.Q("ReviewSettings").style.display = analysisRequired ? DisplayStyle.None : DisplayStyle.Flex;
+            body.Add(view);
         }
 
         private void RenderTexturesStep(VisualElement body) {
             body.Add(CreateCandidateHeader("Optimize Textures", currentPlan.Textures));
 
-            VisualElement settings = CreateSettingsPanel();
+            var settings = VisualTreeReference.LoadVisualTree("PrimeOptimizerTextures").CloneTree();
             body.Add(settings);
-            settings.Add(CreateToggleRow("Enable texture optimization", profile.OptimizeTextures, value => { profile.OptimizeTextures = value; RefreshPlanAndWizard(); }));
-            settings.Add(CreateEnumRow("Max Size", profile.TextureMaxSize, new[] { 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384 }, value => { profile.TextureMaxSize = value; RefreshPlanAndWizard(); }));
-            settings.Add(CreateToggleRow("Override Max Size", profile.TextureOverrideMaxSize, value => profile.TextureOverrideMaxSize = value));
-            settings.Add(CreateToggleRow("Generate MipMaps", profile.TextureGenerateMipMaps, value => profile.TextureGenerateMipMaps = value));
-            settings.Add(CreateToggleRow("Override MipMaps", profile.TextureOverrideGenerateMipMaps, value => profile.TextureOverrideGenerateMipMaps = value));
-            settings.Add(CreateEnumFieldRow("Compression", profile.TextureCompression, value => profile.TextureCompression = (TextureImporterCompression)value));
-            settings.Add(CreateToggleRow("Crunch Compression", profile.TextureUseCrunchCompression, value => profile.TextureUseCrunchCompression = value));
-            settings.Add(CreateSliderRow("Quality", profile.TextureCompressionQuality, 1, 100, value => profile.TextureCompressionQuality = value));
-            settings.Add(CreateEnumFieldRow("Resize Algorithm", profile.TextureResizeAlgorithm, value => profile.TextureResizeAlgorithm = (TextureResizeAlgorithm)value));
-            settings.Add(CreateEnumFieldRow("Format", profile.TextureFormat, value => profile.TextureFormat = (TextureImporterFormat)value));
-            settings.Add(CreateFlagsRow("Extensions", profile.TextureExtensions, value => { profile.TextureExtensions = (OptimizerTextureExtensions)value; RefreshPlanAndWizard(); }));
-            settings.Add(CreateFlagsRow("Texture Types", profile.TextureImporterTypes, value => { profile.TextureImporterTypes = (OptimizerTextureImporterTypes)value; RefreshPlanAndWizard(); }));
-            settings.Add(CreateToggleRow("Exclude WebGLTemplates", profile.TextureExcludeFolders, value => { profile.TextureExcludeFolders = value; RefreshPlanAndWizard(); }));
-            settings.Add(CreateToggleRow("Resize PNG/JPG source files", profile.TextureResizeSourceFiles, value => profile.TextureResizeSourceFiles = value));
-            settings.Add(CreateToggleRow("Skip resize if Read/Write", profile.TextureSkipResizeIfReadWrite, value => profile.TextureSkipResizeIfReadWrite = value));
+            BindValue(settings.Q<Toggle>("OptimizeTextures"), profile.OptimizeTextures, value => ChangeFilter(profile.OptimizeTextures, value, selected => profile.OptimizeTextures = selected));
+            BindSize(settings.Q<DropdownField>("TextureMaxSize"), profile.TextureMaxSize, new[] { 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384 }, value => ChangeFilter(profile.TextureMaxSize, value, selected => profile.TextureMaxSize = selected));
+            BindValue(settings.Q<Toggle>("TextureOverrideMaxSize"), profile.TextureOverrideMaxSize, value => profile.TextureOverrideMaxSize = value);
+            BindValue(settings.Q<Toggle>("TextureGenerateMipMaps"), profile.TextureGenerateMipMaps, value => profile.TextureGenerateMipMaps = value);
+            BindValue(settings.Q<Toggle>("TextureOverrideGenerateMipMaps"), profile.TextureOverrideGenerateMipMaps, value => profile.TextureOverrideGenerateMipMaps = value);
+            BindEnum(settings.Q<EnumField>("TextureCompression"), profile.TextureCompression, value => profile.TextureCompression = (TextureImporterCompression)value);
+            BindValue(settings.Q<Toggle>("TextureUseCrunchCompression"), profile.TextureUseCrunchCompression, value => profile.TextureUseCrunchCompression = value);
+            BindValue(settings.Q<SliderInt>("TextureCompressionQuality"), profile.TextureCompressionQuality, value => profile.TextureCompressionQuality = value);
+            BindEnum(settings.Q<EnumField>("TextureResizeAlgorithm"), profile.TextureResizeAlgorithm, value => profile.TextureResizeAlgorithm = (TextureResizeAlgorithm)value);
+            BindEnum(settings.Q<EnumField>("TextureFormat"), profile.TextureFormat, value => profile.TextureFormat = (TextureImporterFormat)value);
+            BindFlags(settings.Q<EnumFlagsField>("TextureExtensions"), profile.TextureExtensions, value => ChangeFilter(profile.TextureExtensions, (OptimizerTextureExtensions)value, selected => profile.TextureExtensions = selected));
+            BindFlags(settings.Q<EnumFlagsField>("TextureImporterTypes"), profile.TextureImporterTypes, value => ChangeFilter(profile.TextureImporterTypes, (OptimizerTextureImporterTypes)value, selected => profile.TextureImporterTypes = selected));
+            BindValue(settings.Q<Toggle>("TextureExcludeFolders"), profile.TextureExcludeFolders, value => ChangeFilter(profile.TextureExcludeFolders, value, selected => profile.TextureExcludeFolders = selected));
+            BindValue(settings.Q<Toggle>("TextureResizeSourceFiles"), profile.TextureResizeSourceFiles, value => profile.TextureResizeSourceFiles = value);
+            BindValue(settings.Q<Toggle>("TextureSkipResizeIfReadWrite"), profile.TextureSkipResizeIfReadWrite, value => profile.TextureSkipResizeIfReadWrite = value);
 
-            body.Add(CreateSelectionRow(currentPlan.Textures, "Textures"));
+            body.Add(CreateSelectionRow(currentPlan.Textures, "Textures", BuildAssetCategory.Texture));
             body.Add(CreateCandidateList(currentPlan.Textures));
         }
 
         private void RenderAudioStep(VisualElement body) {
             body.Add(CreateCandidateHeader("Optimize Audio", currentPlan.Audio));
 
-            VisualElement settings = CreateSettingsPanel();
+            var settings = VisualTreeReference.LoadVisualTree("PrimeOptimizerAudio").CloneTree();
             body.Add(settings);
-            settings.Add(CreateToggleRow("Enable audio optimization", profile.OptimizeAudio, value => { profile.OptimizeAudio = value; RefreshPlanAndWizard(); }));
-            settings.Add(CreateToggleRow("Force To Mono", profile.AudioForceToMono, value => profile.AudioForceToMono = value));
-            settings.Add(CreateToggleRow("Override Force To Mono", profile.AudioOverrideForceToMono, value => profile.AudioOverrideForceToMono = value));
-            settings.Add(CreateToggleRow("Load In Background", profile.AudioLoadInBackground, value => profile.AudioLoadInBackground = value));
-            settings.Add(CreateToggleRow("Override Load In Background", profile.AudioOverrideLoadInBackground, value => profile.AudioOverrideLoadInBackground = value));
-            settings.Add(CreateToggleRow("Preload Audio Data", profile.AudioPreloadAudioData, value => profile.AudioPreloadAudioData = value));
-            settings.Add(CreateToggleRow("Override Preload Audio Data", profile.AudioOverridePreloadAudioData, value => profile.AudioOverridePreloadAudioData = value));
-            settings.Add(CreateEnumFieldRow("Load Type", profile.AudioLoadType, value => profile.AudioLoadType = (AudioClipLoadType)value));
-            settings.Add(CreateEnumFieldRow("Compression Format", profile.AudioCompressionFormat, value => profile.AudioCompressionFormat = (AudioCompressionFormat)value));
-            settings.Add(CreateFloatSliderRow("Quality", profile.AudioQuality, 0.01f, 1f, value => profile.AudioQuality = value));
-            settings.Add(CreateEnumFieldRow("Sample Rate", profile.AudioSampleRateSetting, value => profile.AudioSampleRateSetting = (AudioSampleRateSetting)value));
-            settings.Add(CreateFlagsRow("Extensions", profile.AudioExtensions, value => { profile.AudioExtensions = (OptimizerAudioExtensions)value; RefreshPlanAndWizard(); }));
+            BindValue(settings.Q<Toggle>("OptimizeAudio"), profile.OptimizeAudio, value => ChangeFilter(profile.OptimizeAudio, value, selected => profile.OptimizeAudio = selected));
+            BindValue(settings.Q<Toggle>("AudioForceToMono"), profile.AudioForceToMono, value => profile.AudioForceToMono = value);
+            BindValue(settings.Q<Toggle>("AudioOverrideForceToMono"), profile.AudioOverrideForceToMono, value => profile.AudioOverrideForceToMono = value);
+            BindValue(settings.Q<Toggle>("AudioLoadInBackground"), profile.AudioLoadInBackground, value => profile.AudioLoadInBackground = value);
+            BindValue(settings.Q<Toggle>("AudioOverrideLoadInBackground"), profile.AudioOverrideLoadInBackground, value => profile.AudioOverrideLoadInBackground = value);
+            BindValue(settings.Q<Toggle>("AudioPreloadAudioData"), profile.AudioPreloadAudioData, value => profile.AudioPreloadAudioData = value);
+            BindValue(settings.Q<Toggle>("AudioOverridePreloadAudioData"), profile.AudioOverridePreloadAudioData, value => profile.AudioOverridePreloadAudioData = value);
+            BindEnum(settings.Q<EnumField>("AudioLoadType"), profile.AudioLoadType, value => profile.AudioLoadType = (AudioClipLoadType)value);
+            BindEnum(settings.Q<EnumField>("AudioCompressionFormat"), profile.AudioCompressionFormat, value => profile.AudioCompressionFormat = (AudioCompressionFormat)value);
+            BindValue(settings.Q<Slider>("AudioQuality"), profile.AudioQuality, value => profile.AudioQuality = value);
+            BindEnum(settings.Q<EnumField>("AudioSampleRateSetting"), profile.AudioSampleRateSetting, value => profile.AudioSampleRateSetting = (AudioSampleRateSetting)value);
+            BindFlags(settings.Q<EnumFlagsField>("AudioExtensions"), profile.AudioExtensions, value => ChangeFilter(profile.AudioExtensions, (OptimizerAudioExtensions)value, selected => profile.AudioExtensions = selected));
 
-            body.Add(CreateSelectionRow(currentPlan.Audio, "Audio"));
+            body.Add(CreateSelectionRow(currentPlan.Audio, "Audio", BuildAssetCategory.Audio));
             body.Add(CreateCandidateList(currentPlan.Audio));
         }
 
         private void RenderModelsStep(VisualElement body) {
             body.Add(CreateCandidateHeader("Optimize Models", currentPlan.Models));
 
-            VisualElement settings = CreateSettingsPanel();
+            var settings = VisualTreeReference.LoadVisualTree("PrimeOptimizerModels").CloneTree();
             body.Add(settings);
-            settings.Add(CreateToggleRow("Enable model optimization", profile.OptimizeModels, value => { profile.OptimizeModels = value; RefreshPlanAndWizard(); }));
-            settings.Add(CreateEnumFieldRow("Mesh Compression", profile.ModelMeshCompression, value => profile.ModelMeshCompression = (ModelImporterMeshCompression)value));
-            settings.Add(CreateToggleRow("Override Mesh Compression", profile.ModelOverrideMeshCompression, value => profile.ModelOverrideMeshCompression = value));
-            settings.Add(CreateToggleRow("Disable Read/Write", profile.ModelDisableReadWrite, value => profile.ModelDisableReadWrite = value));
-            settings.Add(CreateToggleRow("Optimize Mesh", profile.ModelOptimizeMesh, value => profile.ModelOptimizeMesh = value));
+            BindValue(settings.Q<Toggle>("OptimizeModels"), profile.OptimizeModels, value => ChangeFilter(profile.OptimizeModels, value, selected => profile.OptimizeModels = selected));
+            BindEnum(settings.Q<EnumField>("ModelMeshCompression"), profile.ModelMeshCompression, value => profile.ModelMeshCompression = (ModelImporterMeshCompression)value);
+            BindValue(settings.Q<Toggle>("ModelOverrideMeshCompression"), profile.ModelOverrideMeshCompression, value => profile.ModelOverrideMeshCompression = value);
+            BindValue(settings.Q<Toggle>("ModelDisableReadWrite"), profile.ModelDisableReadWrite, value => profile.ModelDisableReadWrite = value);
+            BindValue(settings.Q<Toggle>("ModelOptimizeMesh"), profile.ModelOptimizeMesh, value => profile.ModelOptimizeMesh = value);
 
-            body.Add(CreateSelectionRow(currentPlan.Models, "Models"));
+            body.Add(CreateSelectionRow(currentPlan.Models, "Models", BuildAssetCategory.Model));
             body.Add(CreateCandidateList(currentPlan.Models));
         }
 
         private void RenderMaterialsStep(VisualElement body) {
             body.Add(CreateCandidateHeader("Optimize Materials", currentPlan.Materials));
 
-            VisualElement settings = CreateSettingsPanel();
+            var settings = VisualTreeReference.LoadVisualTree("PrimeOptimizerMaterials").CloneTree();
             body.Add(settings);
-            settings.Add(CreateToggleRow("Enable material optimization", profile.OptimizeMaterials, value => { profile.OptimizeMaterials = value; RefreshPlanAndWizard(); }));
-            settings.Add(CreateToggleRow("Enable GPU Instancing", profile.MaterialEnableGPUInstancing, value => profile.MaterialEnableGPUInstancing = value));
-            settings.Add(CreateToggleRow("Override GPU Instancing", profile.MaterialOverrideGPUInstancing, value => profile.MaterialOverrideGPUInstancing = value));
-            settings.Add(CreateToggleRow("Change Shaders", profile.MaterialChangeShaders, value => profile.MaterialChangeShaders = value));
-            settings.Add(CreateTextRow("Old Shader", profile.MaterialOldShader, value => profile.MaterialOldShader = value));
-            settings.Add(CreateTextRow("New Shader", profile.MaterialNewShader, value => profile.MaterialNewShader = value));
+            BindValue(settings.Q<Toggle>("OptimizeMaterials"), profile.OptimizeMaterials, value => ChangeFilter(profile.OptimizeMaterials, value, selected => profile.OptimizeMaterials = selected));
+            BindValue(settings.Q<Toggle>("MaterialEnableGPUInstancing"), profile.MaterialEnableGPUInstancing, value => profile.MaterialEnableGPUInstancing = value);
+            BindValue(settings.Q<Toggle>("MaterialOverrideGPUInstancing"), profile.MaterialOverrideGPUInstancing, value => profile.MaterialOverrideGPUInstancing = value);
+            BindValue(settings.Q<Toggle>("MaterialChangeShaders"), profile.MaterialChangeShaders, value => profile.MaterialChangeShaders = value);
+            BindValue(settings.Q<TextField>("MaterialOldShader"), profile.MaterialOldShader, value => profile.MaterialOldShader = value);
+            BindValue(settings.Q<TextField>("MaterialNewShader"), profile.MaterialNewShader, value => profile.MaterialNewShader = value);
 
-            body.Add(CreateSelectionRow(currentPlan.Materials, "Materials"));
+            body.Add(CreateSelectionRow(currentPlan.Materials, "Materials", BuildAssetCategory.Material));
             body.Add(CreateCandidateList(currentPlan.Materials));
         }
 
         private void RenderApplyStep(VisualElement body) {
-            int selected = currentPlan.SelectedCandidates.Count();
-            body.Add(CreateCandidateHeader("Apply Optimization", currentPlan.SelectedCandidates.ToList()));
-            body.Add(CreateMutedText("Review selected assets before applying importer changes. Source texture resizing is optional and only affects selected PNG/JPG files."));
-
-            Button apply = CreateActionButton($"Apply to {selected} Assets", ApplySelectedOptimization);
-            apply.SetEnabled(selected > 0);
-            apply.style.width = 180;
-            apply.style.height = 28;
-            body.Add(apply);
-
-            body.Add(CreateSectionHeader("Selected Preview"));
-            body.Add(CreateCandidateList(currentPlan.SelectedCandidates.Take(CandidatePreviewCount).ToList()));
+            var view = VisualTreeReference.LoadVisualTree("PrimeOptimizerApply").CloneTree();
+            var selected = currentPlan.SelectedCandidates.ToList();
+            view.Q("CandidateHeader").Add(CreateCandidateHeader("Apply Optimization", selected));
+            var apply = view.Q<Button>("ApplySelected");
+            apply.text = $"Apply to {selected.Count} Assets";
+            apply.SetEnabled(selected.Count > 0);
+            apply.clicked += ApplySelectedOptimization;
+            view.Q("Candidates").Add(CreateCandidateList(selected));
+            body.Add(view);
         }
 
-        private VisualElement CreateCandidateHeader(string title, IReadOnlyCollection<BuildAssetOptimizationCandidate> candidates) {
-            VisualElement panel = CreatePanel();
-            panel.style.paddingLeft = 12;
-            panel.style.paddingRight = 12;
-            panel.style.paddingTop = 10;
-            panel.style.paddingBottom = 10;
-
-            Label titleLabel = CreateLabel(title, 15, FontStyle.Bold, Color.white);
-            panel.Add(titleLabel);
-
+        private static VisualElement CreateCandidateHeader(string title, IReadOnlyCollection<BuildAssetOptimizationCandidate> candidates) {
+            var panel = VisualTreeReference.LoadVisualTree("PrimeOptimizerCandidateHeader").CloneTree();
+            panel.Q<Label>("Title").text = title;
             int selected = candidates.Count(candidate => candidate.Selected);
             long totalBytes = BuildAssetAnalyzer.GetCandidatesSize(candidates);
-            Label stats = CreateLabel($"Found: {candidates.Count}     Total: {BuildAssetAnalyzer.FormatBytes(totalBytes)}     Selected: {selected}", 12, FontStyle.Normal, Muted);
-            stats.style.marginTop = 6;
-            panel.Add(stats);
+            panel.Q<Label>("Stats").text = $"Found: {candidates.Count}     Total: {BuildAssetAnalyzer.FormatBytes(totalBytes)}     Selected: {selected}";
             return panel;
         }
 
-        private VisualElement CreateSelectionRow(List<BuildAssetOptimizationCandidate> candidates, string label) {
-            VisualElement row = new() {
-                style = {
-                    flexDirection = FlexDirection.Row,
-                    marginTop = 8,
-                    marginBottom = 8
-                }
-            };
-            row.Add(CreateActionButton("Select All", () => SelectCandidates(candidates, true)));
-            row.Add(CreateActionButton("Select None", () => SelectCandidates(candidates, false)));
-            row.Add(CreateActionButton("Select Large (>100KB)", () => {
+        private VisualElement CreateSelectionRow(List<BuildAssetOptimizationCandidate> candidates, string label, BuildAssetCategory category) {
+            var row = VisualTreeReference.LoadVisualTree("PrimeOptimizerSelection").CloneTree();
+            row.Q<Button>("SelectAll").clicked += () => SelectCandidates(candidates, true);
+            row.Q<Button>("SelectNone").clicked += () => SelectCandidates(candidates, false);
+            row.Q<Button>("SelectLarge").clicked += () => {
                 foreach (BuildAssetOptimizationCandidate candidate in candidates) {
                     candidate.Selected = candidate.Asset.SizeBytes > 100 * 1024;
                 }
                 RenderWizard();
-            }));
-            Button apply = CreateActionButton($"Apply {label}", ApplySelectedOptimization);
+            };
+            var apply = row.Q<Button>("ApplyCategory");
+            apply.text = $"Apply {label}";
             apply.SetEnabled(candidates.Any(candidate => candidate.Selected));
-            apply.style.marginLeft = 12;
-            row.Add(apply);
+            apply.clicked += () => ApplySelectedOptimization(category);
             return row;
         }
 
         private VisualElement CreateCandidateList(IReadOnlyList<BuildAssetOptimizationCandidate> candidates) {
-            VisualElement list = CreatePanel();
-            list.style.marginTop = 4;
+            var view = VisualTreeReference.LoadVisualTree("PrimeOptimizerCandidateList").CloneTree();
+            var list = view.Q<ListView>("Candidates");
+            bool empty = candidates.Count == 0;
+            view.Q("Empty").style.display = empty ? DisplayStyle.Flex : DisplayStyle.None;
+            list.style.display = empty ? DisplayStyle.None : DisplayStyle.Flex;
+            if (empty) return view;
 
-            if (candidates.Count == 0) {
-                list.Add(CreateMutedText("No assets found. Run Build & Analyze first or adjust filters."));
-                return list;
-            }
-
-            foreach (BuildAssetOptimizationCandidate candidate in candidates.Take(CandidatePreviewCount)) {
-                VisualElement row = CreateRow();
-                Toggle toggle = new() {
-                    value = candidate.Selected
-                };
-                toggle.RegisterValueChangedCallback(evt => candidate.Selected = evt.newValue);
-                toggle.style.width = 24;
-                row.Add(toggle);
-                row.Add(CreateFixedLabel(BuildAssetAnalyzer.FormatBytes(candidate.Asset.SizeBytes), 92, Accent, FontStyle.Bold));
-                row.Add(CreateFixedLabel(candidate.Asset.Category.ToString(), 82, Muted, FontStyle.Normal));
-
-                Label path = CreateLabel(candidate.Asset.Path, 12, FontStyle.Normal, new Color(0.9f, 0.9f, 0.9f));
-                path.style.flexGrow = 1;
-                path.style.unityTextAlign = TextAnchor.MiddleLeft;
-                row.Add(path);
-                list.Add(row);
-            }
-
-            if (candidates.Count > CandidatePreviewCount) {
-                list.Add(CreateMutedText($"Showing first {CandidatePreviewCount} assets. Selection buttons still affect all {candidates.Count} candidates."));
-            }
-            return list;
+            var template = VisualTreeReference.LoadVisualTree("PrimeOptimizerCandidate");
+            list.makeItem = () => {
+                var row = template.CloneTree();
+                row.Q<Toggle>("Selected").RegisterValueChangedCallback(evt => {
+                    var candidate = (BuildAssetOptimizationCandidate)row.userData;
+                    candidate.Selected = evt.newValue;
+                    wizardStatusLabel.text = GetWizardStatus();
+                    wizardContainer.Q<Button>("ApplyCategory")?.SetEnabled(candidates.Any(item => item.Selected));
+                    var apply = wizardContainer.Q<Button>("ApplySelected");
+                    if (apply != null) {
+                        int count = currentPlan.SelectedCandidates.Count();
+                        apply.text = $"Apply to {count} Assets";
+                        apply.SetEnabled(count > 0);
+                    }
+                });
+                return row;
+            };
+            list.bindItem = (row, index) => {
+                var candidate = candidates[index];
+                row.userData = candidate;
+                row.Q<Toggle>("Selected").SetValueWithoutNotify(candidate.Selected);
+                row.Q<Label>("Size").text = BuildAssetAnalyzer.FormatBytes(candidate.Asset.SizeBytes);
+                row.Q<Label>("Category").text = candidate.Asset.Category.ToString();
+                var path = row.Q<Label>("Path");
+                path.text = candidate.Asset.Path;
+                path.tooltip = candidate.Asset.Path;
+            };
+            list.itemsSource = candidates as System.Collections.IList ?? candidates.ToList();
+            list.style.height = Mathf.Min(candidates.Count, 12) * list.fixedItemHeight;
+            return view;
         }
 
         private void SelectCandidates(IEnumerable<BuildAssetOptimizationCandidate> candidates, bool selected) {
@@ -579,39 +521,20 @@ namespace PrimeGames.SDK.Editor {
             RenderWizard();
         }
 
-        private VisualElement CreateWizardNavigation() {
-            VisualElement row = new() {
-                style = {
-                    flexDirection = FlexDirection.Row,
-                    marginTop = 14,
-                    alignItems = Align.Center
-                }
-            };
-
-            Button back = CreateActionButton("< Back", () => SetStep(GetPreviousStep()));
-            back.SetEnabled(currentStep != OptimizerStep.Overview);
-            back.style.width = 110;
-            row.Add(back);
-
-            Label current = CreateLabel(GetStepName(currentStep), 13, FontStyle.Bold, Color.white);
-            current.style.flexGrow = 1;
-            current.style.unityTextAlign = TextAnchor.MiddleCenter;
-            row.Add(current);
-
-            Button next = CreateActionButton("Next >", () => SetStep(GetNextStep()));
-            next.SetEnabled(currentStep != OptimizerStep.Apply);
-            next.style.width = 110;
-            row.Add(next);
-            return row;
-        }
-
         private void SetStep(OptimizerStep step) {
             currentStep = step;
             RenderWizard();
         }
 
-        private void RefreshPlanAndWizard() {
-            RebuildPlan();
+        private void ChangeFilter<T>(T previous, T value, Action<T> set) {
+            set(value);
+            try {
+                RebuildPlan();
+            }
+            catch (OperationCanceledException exception) {
+                set(previous);
+                statusLabel.text = exception.Message;
+            }
             RenderWizard();
         }
 
@@ -625,15 +548,14 @@ namespace PrimeGames.SDK.Editor {
 
         private void UpdateStepButtons() {
             foreach (KeyValuePair<OptimizerStep, Button> pair in stepButtons) {
-                pair.Value.style.backgroundColor = pair.Key == currentStep ? new Color(1f, 0.42f, 0f, 0.75f) : new Color(0.17f, 0.17f, 0.18f);
-                pair.Value.style.color = pair.Key == currentStep ? Color.white : new Color(0.82f, 0.82f, 0.82f);
+                pair.Value.EnableInClassList("prime-optimizer-active-step", pair.Key == currentStep);
             }
         }
 
         private string GetWizardStatus() {
             int selected = currentPlan.SelectedCandidates.Count();
             int total = currentPlan.AllCandidates.Count();
-            return currentAnalysis == null
+            return currentAnalysis == null && !allProjectAssets
                 ? "No analysis data. Optimization candidates will appear after analysis."
                 : $"Optimization candidates: {total} | Selected: {selected}";
         }
@@ -650,280 +572,54 @@ namespace PrimeGames.SDK.Editor {
             };
         }
 
-        private VisualElement CreateSettingsPanel() {
-            VisualElement panel = CreatePanel();
-            panel.style.paddingLeft = 10;
-            panel.style.paddingRight = 10;
-            panel.style.paddingTop = 8;
-            panel.style.paddingBottom = 8;
-            return panel;
-        }
-
-        private VisualElement CreateToggleRow(string label, bool value, Action<bool> changed) {
-            VisualElement row = CreateSettingRow(label);
-            Toggle toggle = new() {
-                value = value
-            };
-            toggle.RegisterValueChangedCallback(evt => changed(evt.newValue));
-            row.Add(toggle);
-            return row;
-        }
-
-        private VisualElement CreateTextRow(string label, string value, Action<string> changed) {
-            VisualElement row = CreateSettingRow(label);
-            TextField field = new() {
-                value = value
-            };
-            ApplyFieldWidth(field, SettingTextFieldWidth);
+        private static void BindValue<T>(BaseField<T> field, T value, Action<T> changed) {
+            field.SetValueWithoutNotify(value);
             field.RegisterValueChangedCallback(evt => changed(evt.newValue));
-            row.Add(field);
-            return row;
         }
 
-        private VisualElement CreateEnumRow(string label, int value, IReadOnlyList<int> options, Action<int> changed) {
-            VisualElement row = CreateSettingRow(label);
-            List<string> optionLabels = options.Select(option => option.ToString()).ToList();
-            string currentValue = optionLabels.Contains(value.ToString()) ? value.ToString() : optionLabels.FirstOrDefault() ?? value.ToString();
-            PopupField<string> popup = new(optionLabels, currentValue);
-            ApplyFieldWidth(popup, 180f);
-            popup.RegisterValueChangedCallback(evt => {
-                if (int.TryParse(evt.newValue, out int parsedValue)) {
-                    changed(parsedValue);
-                }
-            });
-            row.Add(popup);
-            return row;
+        private static void BindEnum(EnumField field, Enum value, Action<Enum> changed) {
+            field.Init(value);
+            BindValue(field, value, changed);
         }
 
-        private VisualElement CreateEnumFieldRow(string label, Enum value, Action<Enum> changed) {
-            VisualElement row = CreateSettingRow(label);
-            EnumField field = new(value);
-            ApplyFieldWidth(field, SettingFieldWidth);
-            field.RegisterValueChangedCallback(evt => changed(evt.newValue));
-            row.Add(field);
-            return row;
+        private static void BindFlags(EnumFlagsField field, Enum value, Action<Enum> changed) {
+            field.Init(value);
+            BindValue(field, value, changed);
         }
 
-        private VisualElement CreateFlagsRow(string label, Enum value, Action<Enum> changed) {
-            VisualElement row = CreateSettingRow(label);
-            EnumFlagsField field = new(value);
-            ApplyFieldWidth(field, SettingFieldWidth);
-            field.RegisterValueChangedCallback(evt => changed(evt.newValue));
-            row.Add(field);
-            return row;
+        private static void BindSize(DropdownField field, int value, IReadOnlyList<int> options, Action<int> changed) {
+            List<string> labels = options.Select(option => option.ToString()).ToList();
+            field.choices = labels;
+            BindValue(field, labels.Contains(value.ToString()) ? value.ToString() : labels[0], text => changed(int.Parse(text)));
         }
 
-        private VisualElement CreateSliderRow(string label, int value, int min, int max, Action<int> changed) {
-            VisualElement row = CreateSettingRow(label);
-            SliderInt slider = new(min, max) {
-                value = value
-            };
-            ApplyFieldWidth(slider, SettingFieldWidth);
-            IntegerField field = new() {
-                value = value
-            };
-            ApplyFieldWidth(field, SettingValueFieldWidth);
-            slider.RegisterValueChangedCallback(evt => {
-                field.value = evt.newValue;
-                changed(evt.newValue);
-            });
-            field.RegisterValueChangedCallback(evt => {
-                int clamped = Mathf.Clamp(evt.newValue, min, max);
-                slider.value = clamped;
-                changed(clamped);
-            });
-            row.Add(slider);
-            row.Add(field);
-            return row;
-        }
-
-        private VisualElement CreateFloatSliderRow(string label, float value, float min, float max, Action<float> changed) {
-            VisualElement row = CreateSettingRow(label);
-            Slider slider = new(min, max) {
-                value = value
-            };
-            ApplyFieldWidth(slider, SettingFieldWidth);
-            FloatField field = new() {
-                value = value
-            };
-            ApplyFieldWidth(field, SettingValueFieldWidth);
-            slider.RegisterValueChangedCallback(evt => {
-                field.value = evt.newValue;
-                changed(evt.newValue);
-            });
-            field.RegisterValueChangedCallback(evt => {
-                float clamped = Mathf.Clamp(evt.newValue, min, max);
-                slider.value = clamped;
-                changed(clamped);
-            });
-            row.Add(slider);
-            row.Add(field);
-            return row;
-        }
-
-        private VisualElement CreateSettingRow(string label) {
-            VisualElement row = new() {
-                style = {
-                    flexDirection = FlexDirection.Row,
-                    alignItems = Align.Center,
-                    minHeight = 28,
-                    marginBottom = 2,
-                    flexShrink = 1
-                }
-            };
-            row.Add(CreateFixedLabel(label, SettingLabelWidth, new Color(0.82f, 0.82f, 0.82f), FontStyle.Normal));
-            return row;
-        }
-
-        private static void ApplyFieldWidth(VisualElement element, float width) {
-            element.style.width = width;
-            element.style.maxWidth = width;
-            element.style.flexGrow = 0;
-            element.style.flexShrink = 1;
-        }
-
-        private VisualElement CreateSummaryCard(string title, string value, string detail) {
-            VisualElement card = CreatePanel();
-            card.style.flexGrow = 1;
-            card.style.marginRight = 8;
-            card.style.minHeight = 86;
-
-            Label titleLabel = CreateLabel(title, 11, FontStyle.Bold, Accent);
-            titleLabel.style.marginLeft = 12;
-            titleLabel.style.marginTop = 10;
-            card.Add(titleLabel);
-
-            Label valueLabel = CreateLabel(value, 18, FontStyle.Bold, Color.white);
-            valueLabel.style.marginLeft = 12;
-            valueLabel.style.marginTop = 4;
-            card.Add(valueLabel);
-
-            Label detailLabel = CreateLabel(detail, 11, FontStyle.Normal, Muted);
-            detailLabel.style.marginLeft = 12;
-            detailLabel.style.marginTop = 2;
-            card.Add(detailLabel);
-
+        private static VisualElement CreateSummaryCard(string title, string value, string detail) {
+            var card = VisualTreeReference.LoadVisualTree("PrimeOptimizerSummaryCard").CloneTree();
+            card.AddToClassList("prime-optimizer-summary-item");
+            card.Q<Label>("Title").text = title;
+            card.Q<Label>("Value").text = value;
+            card.Q<Label>("Detail").text = detail;
             return card;
         }
 
-        private VisualElement CreateCategoryRow(string name, int count, long bytes, long totalBytes) {
-            VisualElement row = CreateRow();
-            row.Add(CreateFixedLabel(name, 120, new Color(0.92f, 0.92f, 0.92f), FontStyle.Bold));
-            row.Add(CreateFixedLabel(count.ToString(), 72, new Color(0.78f, 0.78f, 0.78f), FontStyle.Normal));
-            row.Add(CreateFixedLabel(BuildAssetAnalyzer.FormatBytes(bytes), 120, Accent, FontStyle.Bold));
-
-            float percent = totalBytes <= 0 ? 0 : bytes / (float)totalBytes;
-            VisualElement barFrame = new() {
-                style = {
-                    flexGrow = 1,
-                    height = 8,
-                    marginTop = 8,
-                    backgroundColor = new Color(0.12f, 0.12f, 0.13f),
-                    borderTopLeftRadius = 2,
-                    borderTopRightRadius = 2,
-                    borderBottomLeftRadius = 2,
-                    borderBottomRightRadius = 2
-                }
-            };
-            VisualElement bar = new() {
-                style = {
-                    width = Length.Percent(Mathf.Clamp01(percent) * 100f),
-                    height = 8,
-                    backgroundColor = new Color(1f, 0.42f, 0f)
-                }
-            };
-            barFrame.Add(bar);
-            row.Add(barFrame);
+        private static VisualElement CreateCategoryRow(string name, int count, long bytes, long totalBytes) {
+            var row = VisualTreeReference.LoadVisualTree("PrimeOptimizerBreakdownRow").CloneTree();
+            row.Q<Label>("Category").text = name;
+            row.Q<Label>("Count").text = count.ToString();
+            row.Q<Label>("Size").text = BuildAssetAnalyzer.FormatBytes(bytes);
+            float percent = totalBytes <= 0 ? 0f : bytes / (float)totalBytes;
+            row.Q("Progress").style.width = Length.Percent(Mathf.Clamp01(percent) * 100f);
             return row;
         }
 
-        private VisualElement CreateAssetRow(BuildAssetInfo asset) {
-            VisualElement row = CreateRow();
-            row.Add(CreateFixedLabel(BuildAssetAnalyzer.FormatBytes(asset.SizeBytes), 92, Accent, FontStyle.Bold));
-            row.Add(CreateFixedLabel(asset.Category.ToString(), 82, Muted, FontStyle.Normal));
-
-            Label path = CreateLabel(asset.Path, 12, FontStyle.Normal, new Color(0.9f, 0.9f, 0.9f));
-            path.style.flexGrow = 1;
-            path.style.unityTextAlign = TextAnchor.MiddleLeft;
-            row.Add(path);
+        private static VisualElement CreateAssetRow(BuildAssetInfo asset) {
+            var row = VisualTreeReference.LoadVisualTree("PrimeOptimizerAssetRow").CloneTree();
+            row.Q<Label>("Size").text = BuildAssetAnalyzer.FormatBytes(asset.SizeBytes);
+            row.Q<Label>("Category").text = asset.Category.ToString();
+            var path = row.Q<Label>("Path");
+            path.text = asset.Path;
+            path.tooltip = asset.Path;
             return row;
-        }
-
-        private static VisualElement CreatePanel() {
-            VisualElement panel = new() {
-                style = {
-                    backgroundColor = PanelBackground,
-                    borderLeftWidth = 1,
-                    borderRightWidth = 1,
-                    borderTopWidth = 1,
-                    borderBottomWidth = 1,
-                    borderLeftColor = new Color(1f, 0.42f, 0f, 0.22f),
-                    borderRightColor = new Color(1f, 0.42f, 0f, 0.22f),
-                    borderTopColor = new Color(1f, 0.42f, 0f, 0.22f),
-                    borderBottomColor = new Color(1f, 0.42f, 0f, 0.22f),
-                    marginBottom = 8
-                }
-            };
-            return panel;
-        }
-
-        private static VisualElement CreateRow() {
-            VisualElement row = new() {
-                style = {
-                    flexDirection = FlexDirection.Row,
-                    minHeight = 30,
-                    alignItems = Align.Center,
-                    paddingLeft = 10,
-                    paddingRight = 10,
-                    borderBottomWidth = 1,
-                    borderBottomColor = new Color(1f, 1f, 1f, 0.05f)
-                }
-            };
-            return row;
-        }
-
-        private static Label CreateSectionHeader(string text) {
-            Label label = CreateLabel(text, 14, FontStyle.Bold, Accent);
-            label.style.marginTop = 10;
-            label.style.marginBottom = 6;
-            return label;
-        }
-
-        private static Label CreateMutedText(string text) {
-            Label label = CreateLabel(text, 12, FontStyle.Normal, Muted);
-            label.style.marginLeft = 10;
-            label.style.marginTop = 10;
-            label.style.marginBottom = 10;
-            label.style.whiteSpace = WhiteSpace.Normal;
-            return label;
-        }
-
-        private static Label CreateFixedLabel(string text, float width, Color color, FontStyle fontStyle) {
-            Label label = CreateLabel(text, 12, fontStyle, color);
-            label.style.width = width;
-            label.style.unityTextAlign = TextAnchor.MiddleLeft;
-            return label;
-        }
-
-        private static Label CreateLabel(string text, int fontSize, FontStyle fontStyle, Color color) {
-            Label label = new(text);
-            label.style.fontSize = fontSize;
-            label.style.unityFontStyleAndWeight = fontStyle;
-            label.style.color = color;
-            label.style.marginTop = 0;
-            label.style.marginBottom = 0;
-            label.style.marginLeft = 0;
-            label.style.marginRight = 0;
-            return label;
-        }
-
-        private static Button CreateActionButton(string text, Action action) {
-            Button button = new(action) {
-                text = text
-            };
-            button.style.marginRight = 6;
-            button.style.minHeight = 24;
-            return button;
         }
 
         private static string GetBuildFilePath() {

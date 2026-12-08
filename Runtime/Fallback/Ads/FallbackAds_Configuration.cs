@@ -8,7 +8,7 @@ namespace PrimeGames.SDK.Fallback {
 
         public override string Name => nameof(FallbackAds);
 
-        [field: SerializeField] public bool RewardsSuccess { get; private set; } = false;
+        [field: SerializeField] public bool RewardsSuccess { get; private set; } = true;
 
         public override BoolProperty[] GetBoolProperties() {
             return new BoolProperty[] {

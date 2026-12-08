@@ -35,6 +35,8 @@
 }
 
 .foldout-icon {
+    display: none;
+    -unity-background-scale-mode: scale-to-fit;
     width: 16px;
     height: 16px;
     min-width: 16px;
@@ -113,3 +115,27 @@
     border-top-color: rgba(255, 126, 22, 0.5);
     border-bottom-color: rgba(255, 126, 22, 0.5);
 }
+
+.foldout-toggle-container {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    margin: 10px 5px 5px;
+}
+
+.foldout-override-hidden #ToggleView,
+.foldout-status-hidden #foldout-status,
+.foldout-collapsed .foldout-view-container { display: none; }
+
+.foldout-override-hidden .foldout-toggle-container { margin-top: 5px; }
+.foldout-content-disabled .foldout-content { opacity: 0.75; }
+.foldout-icon-visible { display: flex; }
+.foldout-icon-muted { opacity: 0.45; }
+
+.foldout-muted .foldout-view-button,
+.foldout-muted .foldout-override:focus .foldout-view-button {
+    background-color: rgb(28, 28, 31);
+    border-color: rgba(115, 115, 115, 0.35);
+}
+
+.foldout-muted .foldout-label { color: rgb(158, 158, 158); }

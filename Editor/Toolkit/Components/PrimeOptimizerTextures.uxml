@@ -1,0 +1,19 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="True">
+    <ui:VisualElement class="prime-optimizer-panel prime-optimizer-settings">
+        <ui:Toggle name="OptimizeTextures" label="Enable texture optimization" class="prime-optimizer-setting" />
+        <ui:DropdownField name="TextureMaxSize" label="Max Size" class="prime-optimizer-setting" />
+        <ui:Toggle name="TextureOverrideMaxSize" label="Override Max Size" class="prime-optimizer-setting" />
+        <ui:Toggle name="TextureGenerateMipMaps" label="Generate MipMaps" class="prime-optimizer-setting" />
+        <ui:Toggle name="TextureOverrideGenerateMipMaps" label="Override MipMaps" class="prime-optimizer-setting" />
+        <ui:EnumField name="TextureCompression" label="Compression" class="prime-optimizer-setting" />
+        <ui:Toggle name="TextureUseCrunchCompression" label="Crunch Compression" class="prime-optimizer-setting" />
+        <ui:SliderInt name="TextureCompressionQuality" label="Quality" class="prime-optimizer-setting" low-value="1" high-value="100" show-input-field="true" />
+        <ui:EnumField name="TextureResizeAlgorithm" label="Resize Algorithm" class="prime-optimizer-setting" />
+        <ui:EnumField name="TextureFormat" label="Format" class="prime-optimizer-setting" />
+        <uie:EnumFlagsField name="TextureExtensions" label="Extensions" class="prime-optimizer-setting" />
+        <uie:EnumFlagsField name="TextureImporterTypes" label="Texture Types" class="prime-optimizer-setting" />
+        <ui:Toggle name="TextureExcludeFolders" label="Exclude WebGLTemplates" class="prime-optimizer-setting" />
+        <ui:Toggle name="TextureResizeSourceFiles" label="Resize PNG/JPG source files" class="prime-optimizer-setting" />
+        <ui:Toggle name="TextureSkipResizeIfReadWrite" label="Skip resize if Read/Write" class="prime-optimizer-setting" />
+    </ui:VisualElement>
+</ui:UXML>

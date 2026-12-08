@@ -13,22 +13,6 @@
     padding-bottom: 18px;
 }
 
-.sdk-analyzer-header {
-    background-color: rgb(14, 15, 16);
-    border-top-width: 3px;
-    border-top-color: rgb(255, 125, 20);
-    padding-left: 16px;
-    padding-right: 16px;
-    padding-top: 12px;
-    padding-bottom: 14px;
-}
-
-.sdk-analyzer-title {
-    -unity-font-style: bold;
-    font-size: 22px;
-    color: rgb(255, 125, 20);
-}
-
 .sdk-analyzer-description {
     white-space: normal;
     margin-top: 4px;

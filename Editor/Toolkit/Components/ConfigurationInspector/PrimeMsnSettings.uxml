@@ -1,0 +1,11 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="True">
+    <ui:TextField name="GameId" label="Game ID / Store ID" />
+    <ui:FloatField name="InterstitialInterval" label="Interstitial Interval (s)" />
+    <ui:DropdownField name="BannerPosition" label="Banner Position" />
+    <ui:DropdownField name="BannerSize" label="Banner Size" />
+    <ui:Toggle name="PaymentWarning" label="Show Payment Warning" />
+    <ui:DropdownField name="PaymentWarningLanguage" label="Payment Warning Language" />
+    <uie:ObjectField name="GameIcon" label="Game Icon" />
+    <ui:HelpBox text="Use a square icon of at least 192 × 192 pixels. When empty, the Player Settings icon is used." message-type="Info" />
+    <ui:Button name="EditManifest" text="Edit PWA Manifest" />
+</ui:UXML>
